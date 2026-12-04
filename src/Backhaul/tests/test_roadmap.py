@@ -805,6 +805,44 @@ def test_html_layout_orders_by_depth_then_id(tmp_path: Path):
     assert canvas_width > 0 and canvas_height > 0
 
 
+def test_html_layout_staggers_each_column_half_a_row_down(tmp_path: Path):
+    root = tmp_path / "roadmap"
+    _write_node(root, "RM_TST", 1, title="A")
+    _write_node(root, "RM_TST", 2, title="B", depends_on=["RM_TST_001"])
+    _write_node(root, "RM_TST", 3, title="C", depends_on=["RM_TST_002"])
+
+    nodes = _graph.load_graph(root, "RM_TST")
+    positions, _, _ = _graph._html_layout(nodes)
+
+    tops = [positions[f"RM_TST_00{i}"][1] for i in (1, 2, 3)]
+    assert tops[1] - tops[0] == _graph._HTML_COLUMN_STAGGER
+    assert tops[2] - tops[1] == _graph._HTML_COLUMN_STAGGER
+
+
+def test_html_layout_puts_convergence_at_column_top(tmp_path: Path):
+    root = tmp_path / "roadmap"
+    _write_node(root, "RM_TST", 1, title="A")
+    _write_node(root, "RM_TST", 2, title="B", depends_on=["RM_TST_001"])
+    _write_node(root, "RM_TST", 3, title="C", depends_on=["RM_TST_002"])
+    _write_node(root, "RM_TST", 4, title="D", depends_on=["RM_TST_002"])
+    _write_node(root, "RM_TST", 5, title="M", kind="convergence", status="WIP", depends_on=["RM_TST_002"])
+    _write_node(root, "RM_TST", 6, title="E", depends_on=["RM_TST_005"])
+    _write_node(root, "RM_TST", 7, title="F", depends_on=["RM_TST_006"])
+
+    nodes = _graph.load_graph(root, "RM_TST")
+    positions, _, _ = _graph._html_layout(nodes)
+
+    # The convergence node is unstaggered at the top of its column, above work nodes with lower IDs.
+    assert positions["RM_TST_005"][1] == _graph._HTML_MARGIN_Y
+    # Work nodes in that column start below it.
+    conv_bottom = _graph._HTML_MARGIN_Y + _graph._HTML_CONV_HEIGHT + _graph._HTML_GAP_Y
+    assert positions["RM_TST_003"][1] == conv_bottom
+    assert positions["RM_TST_003"][1] < positions["RM_TST_004"][1]
+    # The stagger restarts at the convergence column: one step down in the next column, two in the one after.
+    assert positions["RM_TST_006"][1] == _graph._HTML_MARGIN_Y + _graph._HTML_COLUMN_STAGGER
+    assert positions["RM_TST_007"][1] == _graph._HTML_MARGIN_Y + 2 * _graph._HTML_COLUMN_STAGGER
+
+
 def test_html_layout_is_deterministic(tmp_path: Path):
     root = tmp_path / "roadmap"
     _write_node(root, "RM_TST", 1, title="A")

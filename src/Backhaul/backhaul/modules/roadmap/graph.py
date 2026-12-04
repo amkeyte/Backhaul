@@ -572,6 +572,9 @@ _HTML_MARGIN_X = 40
 _HTML_MARGIN_Y = 40
 _HTML_GAP_X = 60
 _HTML_GAP_Y = 20
+# Each column starts this much lower than the one before it (half a work-node row step), so an edge that
+# skips columns doesn't run straight through the top nodes of the columns it passes.
+_HTML_COLUMN_STAGGER = (_HTML_WORK_HEIGHT + _HTML_GAP_Y) / 2
 
 Position = tuple[float, float, float, float]  # x, y, width, height
 
@@ -592,12 +595,23 @@ def _html_layout(nodes: dict[str, Node]) -> tuple[dict[str, Position], float, fl
     positions: dict[str, Position] = {}
     x = float(_HTML_MARGIN_X)
     canvas_height = float(_HTML_MARGIN_Y)
+    step = 0  # columns since the last one holding a convergence node
     for depth in sorted(layers):
+        # Convergence nodes sit at the top of their column and restart the stagger there; work nodes follow
+        # from the column's staggered start, or below the convergence nodes if those reach further down.
+        convergences = [nid for nid in layers[depth] if nodes[nid].kind == "convergence"]
+        works = [nid for nid in layers[depth] if nodes[nid].kind != "convergence"]
+        if convergences:
+            step = 0
         y = float(_HTML_MARGIN_Y)
-        for nid in layers[depth]:
-            h = _HTML_CONV_HEIGHT if nodes[nid].kind == "convergence" else _HTML_WORK_HEIGHT
-            positions[nid] = (x, y, float(_HTML_BOX_WIDTH), float(h))
-            y += h + _HTML_GAP_Y
+        for nid in convergences:
+            positions[nid] = (x, y, float(_HTML_BOX_WIDTH), float(_HTML_CONV_HEIGHT))
+            y += _HTML_CONV_HEIGHT + _HTML_GAP_Y
+        y = max(y, float(_HTML_MARGIN_Y) + step * _HTML_COLUMN_STAGGER)
+        step += 1
+        for nid in works:
+            positions[nid] = (x, y, float(_HTML_BOX_WIDTH), float(_HTML_WORK_HEIGHT))
+            y += _HTML_WORK_HEIGHT + _HTML_GAP_Y
         canvas_height = max(canvas_height, y - _HTML_GAP_Y + _HTML_MARGIN_Y)
         x += _HTML_BOX_WIDTH + _HTML_GAP_X
     canvas_width = x - _HTML_GAP_X + _HTML_MARGIN_X
