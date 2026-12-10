@@ -218,7 +218,7 @@ def _cmd_render(args: argparse.Namespace) -> int:
     kwargs = {"title": args.title} if args.title else {}
     text = _graph.render(nodes, output_dir=output_dir, **kwargs)
     if args.output:
-        Path(args.output).write_text(text, encoding="utf-8")
+        Path(args.output).write_text(text, encoding="utf-8", newline="\n")
         print(f"OK: wrote render to {args.output}")
     else:
         print(text, end="")
@@ -231,7 +231,7 @@ def _cmd_render_html(args: argparse.Namespace) -> int:
     kwargs = {"title": args.title} if args.title else {}
     text = _graph.render_html(nodes, **kwargs)
     if args.output:
-        Path(args.output).write_text(text, encoding="utf-8")
+        Path(args.output).write_text(text, encoding="utf-8", newline="\n")
         print(f"OK: wrote render-html to {args.output}")
     else:
         print(text, end="")
@@ -243,7 +243,7 @@ def _cmd_export_json(args: argparse.Namespace) -> int:
     nodes = _load_graph_for_uid(cfg, args.uid)
     payload = json.dumps(_graph.export_json(nodes), indent=2)
     if args.out:
-        Path(args.out).write_text(payload + "\n", encoding="utf-8")
+        Path(args.out).write_text(payload + "\n", encoding="utf-8", newline="\n")
         print(f"OK: wrote {args.out}")
     else:
         print(payload)

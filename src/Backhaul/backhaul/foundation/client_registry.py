@@ -69,9 +69,9 @@ def register_uid(registry_path: str | Path, uid: str, client_name: str) -> None:
 
     p.parent.mkdir(parents=True, exist_ok=True)
     if not p.exists():
-        p.write_text(_DEFAULT_HEADER, encoding="utf-8")
+        p.write_text(_DEFAULT_HEADER, encoding="utf-8", newline="\n")
 
-    with p.open("a", encoding="utf-8") as f:
+    with p.open("a", encoding="utf-8", newline="\n") as f:
         f.write(f"- {uid}: {client_name}\n")
 
 

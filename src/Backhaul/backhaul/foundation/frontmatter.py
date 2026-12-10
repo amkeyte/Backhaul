@@ -81,4 +81,4 @@ def write(doc: ParsedDoc) -> None:
     """Serialize and write a ParsedDoc back to its own path."""
     if doc.path is None:
         raise FrontmatterError("cannot write a ParsedDoc with no path set")
-    doc.path.write_text(serialize(doc), encoding="utf-8")
+    doc.path.write_text(serialize(doc), encoding="utf-8", newline="\n")

@@ -30,7 +30,7 @@ def safe_write(path: str | Path, content: str, *, overwrite: bool = False) -> No
 
     fd, tmp_name = tempfile.mkstemp(dir=p.parent, prefix=f".{p.name}.", suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
             f.write(content)
         os.replace(tmp_name, p)
     except BaseException:

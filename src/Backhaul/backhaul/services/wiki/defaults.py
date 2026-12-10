@@ -54,7 +54,7 @@ def seed_meta_wiki(
             skipped.append(src_path.stem)
             continue
         dest_dir.mkdir(parents=True, exist_ok=True)
-        dest_path.write_text(src_path.read_text(encoding="utf-8"), encoding="utf-8")
+        dest_path.write_text(src_path.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
         created.append(src_path.stem)
 
     return {"created": created, "skipped": skipped}
