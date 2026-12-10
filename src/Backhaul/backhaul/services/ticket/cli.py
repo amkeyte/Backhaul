@@ -208,7 +208,7 @@ def _cmd_status(args: argparse.Namespace) -> int:
 
 
 def _cmd_log(args: argparse.Namespace) -> int:
-    """Append a dated entry to a ticket's `## Log` section — see BH_016. Entry text comes from
+    """Add a dated entry at the top of a ticket's `## Log` section (newest first) — see BH_016. Entry text comes from
     --entry, --entry-file (for multi-paragraph text, the common case per BKHL_011's own finding),
     or stdin, checked in that order."""
     cfg = _load_config(_resolve_config_path(args))
@@ -331,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
     p_status.add_argument("value", choices=list(_STATUS_COMMAND_VALUES))
     p_status.set_defaults(func=_cmd_status)
 
-    p_log = sub.add_parser("log", help="Append a dated entry to a ticket's Log section.")
+    p_log = sub.add_parser("log", help="Add a dated entry at the top of a ticket's Log section.")
     p_log.add_argument("id")
     p_log.add_argument("--entry", default=None, help="Entry text. Reads --entry-file or stdin if omitted.")
     p_log.add_argument("--entry-file", default=None, help="Read entry text from this file instead of --entry.")
