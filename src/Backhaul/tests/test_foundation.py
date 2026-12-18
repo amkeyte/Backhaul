@@ -645,6 +645,14 @@ def test_get_repo_url_none_when_absent():
     assert config.get_repo_url({}) is None
 
 
+def test_get_repo_ref_uses_explicit_value():
+    assert config.get_repo_ref({"repo_ref": "dev"}) == "dev"
+
+
+def test_get_repo_ref_none_when_absent():
+    assert config.get_repo_ref({}) is None
+
+
 def test_get_host_root_uses_explicit_value():
     cfg = {"host_root": r"C:\_local\mcRepos"}
     assert config.get_host_root(cfg) == r"C:\_local\mcRepos"
@@ -765,10 +773,14 @@ def test_build_cowork_link_encodes_newlines_and_special_chars():
     assert " " not in link.split("?q=", 1)[1]
 
 
-def test_build_code_link_uses_code_host():
-    link = claude_link.build_code_link("fix the bug", folder=r"C:\repo")
-    assert link.startswith("claude://code/new?q=fix%20the%20bug")
-    assert "folder=C%3A%5Crepo" in link
+def test_build_code_link_prompt_only():
+    link = claude_link.build_code_link("fix the bug")
+    assert link == "claude-cli://open?q=fix%20the%20bug"
+
+
+def test_build_code_link_with_cwd():
+    link = claude_link.build_code_link("fix the bug", cwd=r"C:\repo")
+    assert link == "claude-cli://open?q=fix%20the%20bug&cwd=C%3A%5Crepo"
 
 
 # --- projects --------------------------------------------------------------------------

@@ -38,6 +38,10 @@
       "type": "string",
       "description": "Optional — this Backhaul checkout's own git remote (e.g. \"https://github.com/amkeyte/Backhaul\"). When set, modules/roles' Launch links include a `pip install git+<repo_url>...` line so a freshly launched role session (a bare sandbox with only the project folder attached, not Backhaul's own source) can install the bht/bhw/bhrm/bhrole CLI for itself before doing anything else. Omit to leave that line out of Launch links entirely."
     },
+    "repo_ref": {
+      "type": "string",
+      "description": "Optional — a git ref (branch, tag, or commit) every role's Launch link should pip-install from instead of the default branch, e.g. \"dev\" while testing an unreleased branch. Only has any effect when repo_url is also set. Project-wide, not per-role or per-client. Omit to leave today's default behavior unchanged (pip/git resolve their own default branch)."
+    },
     "host_root": {
       "type": "string",
       "description": "Optional — this project's real root path on the machine a human will actually open links on (e.g. \"C:\\\\_local\\\\mcRepos\"), independent of wherever content_roots currently resolves at runtime. Set this when the CLI might run somewhere other than that real machine (e.g. a Cowork sandbox mounting the project under a different path) so editmd:/openfolder: Edit and Folder links, and role Launch links' project-folder line, still point at the real path instead of baking in wherever the CLI happened to execute. Omit to keep today's default: links are built straight from content_roots as printed."

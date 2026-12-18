@@ -66,11 +66,31 @@ verbatim and build a `claude://cowork/new?q=<prompt>` link — clicking it opens
 session with the bootstrap prompt already in the composer, ready to review and send. A role
 page with no bootstrap-prompt section just gets no Launch link — never a hard error.
 
-**A role can open Claude Code instead of Cowork (BH_003).** Set `launch_target: code` in a role
-page's frontmatter (`--launch-target code` at `bhrole new`) and its Launch link builds
-`claude://code/new?q=<prompt>` instead — same prompt-extraction and preamble logic either way,
-just a different `claude://` host segment. Defaults to `cowork` (this module's only prior
-behavior), so every existing role page is unaffected until it opts in.
+**A role can open Claude Code instead of Cowork (BH_003, corrected 2026-09-27).** Set
+`launch_target: code` in a role page's frontmatter (`--launch-target code` at `bhrole new`) and
+its Launch link builds `claude-cli://open?q=<prompt>&cwd=<project_root>` instead of Cowork's
+`claude://cowork/new?q=<prompt>` — a genuinely different URL scheme (`claude-cli:`, not
+`claude:`), not just a different host segment. BH_003's original version guessed at a symmetric
+`claude://code/new?q=...&folder=...` link by analogy with Cowork's; it was never checked against
+documentation or correctly wired end to end before the 2026-09-27 fix. The real, current,
+Windows-supported mechanism is documented at https://code.claude.com/docs/en/deep-links.
+
+The two targets need genuinely different preamble treatment, not just a different link prefix,
+because of what each one actually opens:
+
+- **cowork**: a fresh, throwaway sandbox with nothing installed and no real disk access — hence
+  the `repo_url` pip-install preamble and the project-folder/folder-request preamble described
+  above.
+- **code**: a **local terminal session on the machine that clicks the link** — never a sandbox.
+  `project_root` becomes the link's own `cwd` param directly, so there's no project-folder
+  preamble and no folder-request instruction; the session already starts there. `repo_url`/
+  `repo_ref` are accepted (so callers don't need to special-case this target) but silently
+  ignored — there's no fresh-install problem to solve for a local session on a machine that
+  already has the CLI. (A hypothetical future cloud-sandbox Claude Code target, e.g.
+  `claude --cloud`, would face Cowork's fresh-install problem and would need its own preamble
+  handling — `code` here means the local, `cwd`-based launch only.)
+
+Defaults to `cowork`, so every existing role page is unaffected until it opts in.
 
 Keep the fenced block as the literal text you want pasted in; don't wrap it in extra prose,
 since `bhrole` extracts it byte-for-byte.
@@ -100,10 +120,22 @@ that project's `config.local.json` (this checkout's own git remote, e.g.
 "git+<repo_url>.git#subdirectory=src/Backhaul" --break-system-packages` line prepended to the
 prompt, ahead of the project-folder line — the role installs its own CLI as step one, then asks
 for folder access, then does whatever its own bootstrap prompt says. This re-installs from
-`origin/master` every session (a fresh sandbox has nothing cached), so it only sees changes
-that have actually been committed and pushed — a local, unpushed edit to `bhrole` itself won't
-show up in a newly launched session until it's pushed. Omit `repo_url` to leave the install
-line out of Launch links entirely.
+whatever `repo_ref` names (see below), or the remote's own default branch when `repo_ref` is
+unset, every session (a fresh sandbox has nothing cached), so it only sees changes that have
+actually been committed and pushed to that ref — a local, unpushed edit to `bhrole` itself won't
+show up in a newly launched session until it's pushed. Omit `repo_url` to leave the install line
+out of Launch links entirely.
+
+**Pinning a branch other than the default (`repo_ref`).** Set `repo_ref` alongside `repo_url` —
+e.g. `"repo_ref": "dev"` — and the install line becomes `pip install
+"git+<repo_url>.git@dev#subdirectory=src/Backhaul" ..."`, pinning every role's Launch link to
+that branch/tag/commit instead of whatever the remote's default branch resolves to. Meaningless
+without `repo_url` also set (there's no install line to pin). One value per project, same scope
+as `repo_url` itself — every role in the project gets the same ref, not just one client's. Meant
+for exactly one situation: testing an unreleased branch across every role before it merges.
+**Remember to unset it once that branch merges** — leaving `repo_ref` pointed at a now-merged
+branch works by accident (the branch still exists) but stops meaning anything the moment that
+branch diverges from the default again.
 
 **Where the project-folder line's path comes from.** That "This role's project folder is
 `<path>`" line is computed from `content_roots` at runtime by default — correct when `bhrole`

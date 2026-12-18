@@ -315,7 +315,7 @@ def _cmd_projects(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="bhrm", description="BackhaulRoadmap — dependency-graph roadmap CLI.")
+    p = argparse.ArgumentParser(prog="bhrm", description="BackhaulRoadmap - dependency-graph roadmap CLI.")
     p.add_argument(
         "--version", action="version", version=_build_info.format_version_string("bhrm"),
         help="Print package version (plus branch/commit when running from a git checkout) and exit.",
@@ -326,7 +326,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="command", required=True)
 
     p_new = sub.add_parser("new", help="Create a new roadmap node.")
-    p_new.add_argument("--client", required=True, help="Client display name — shares BHT's client-uids.md registry.")
+    p_new.add_argument("--client", required=True, help="Client display name - shares BHT's client-uids.md registry.")
     p_new.add_argument("--title", required=True)
     p_new.add_argument("--owner", required=True)
     p_new.add_argument("--kind", default="work", choices=["work", "convergence"])
@@ -373,7 +373,7 @@ def main(argv: list[str] | None = None) -> int:
     p_render = sub.add_parser("render", help="Generate the crawlable markdown index for one UID.")
     p_render.add_argument("--uid", required=True)
     p_render.add_argument("--output", default=None, help="Write to this path instead of stdout.")
-    p_render.add_argument("--title", default=None, help='Override the top heading. Defaults to "# Roadmap Graph — generated index".')
+    p_render.add_argument("--title", default=None, help='Override the top heading. Defaults to "# Roadmap Graph - generated index".')
     p_render.set_defaults(func=_cmd_render)
 
     p_render_html = sub.add_parser("render-html", help="Generate a standalone HTML/SVG graph view for one UID.")

@@ -193,7 +193,7 @@ def _cmd_projects(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="bhw", description="BackhaulWiki — wiki page CLI.")
+    p = argparse.ArgumentParser(prog="bhw", description="BackhaulWiki - wiki page CLI.")
     p.add_argument(
         "--version", action="version", version=_build_info.format_version_string("bhw"),
         help="Print package version (plus branch/commit when running from a git checkout) and exit.",

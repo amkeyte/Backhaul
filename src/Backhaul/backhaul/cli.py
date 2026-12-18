@@ -158,7 +158,8 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
             roles_root, roles_index_path,
             dashboard_path=output_path, project_name=project_name,
             project_root=roles_project_root, repo_url=_config.get_repo_url(cfg),
-            host_root=host_root,
+            repo_ref=_config.get_repo_ref(cfg), host_root=host_root,
+            launch_path=roles_index_path.with_name("ROLES_LAUNCH.md"),
         )
 
     try:
@@ -223,7 +224,7 @@ def _cmd_projects(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="backhaul", description="Backhaul — cross-service commands.")
+    p = argparse.ArgumentParser(prog="backhaul", description="Backhaul - cross-service commands.")
     p.add_argument(
         "--version", action="version", version=_build_info.format_version_string("backhaul"),
         help="Print package version (plus branch/commit when running from a git checkout) and exit.",

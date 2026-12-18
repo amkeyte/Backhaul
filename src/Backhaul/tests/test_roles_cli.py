@@ -99,8 +99,9 @@ def test_new_launch_link_includes_pip_install_when_repo_url_configured(tmp_path:
     frontmatter.write(doc)
     assert main(["--config", str(cfg_path), "refresh"]) == 0
 
-    index_path = tmp_path / "content" / "ROLES_INDEX.md"
-    decoded = urllib.parse.unquote(index_path.read_text(encoding="utf-8"))
+    # The Launch links sit on their own page, not in the roster (each carries a whole prompt).
+    launch_path = tmp_path / "content" / "ROLES_LAUNCH.md"
+    decoded = urllib.parse.unquote(launch_path.read_text(encoding="utf-8"))
     assert 'pip install "git+https://github.com/amkeyte/Backhaul.git#subdirectory=src/Backhaul"' in decoded
 
 
@@ -125,7 +126,7 @@ def test_new_uses_host_root_for_edit_link_and_launch_preamble(tmp_path: Path):
 
     index_path = tmp_path / "content" / "ROLES_INDEX.md"
     content = index_path.read_text(encoding="utf-8")
-    decoded = urllib.parse.unquote(content)
+    decoded = urllib.parse.unquote((tmp_path / "content" / "ROLES_LAUNCH.md").read_text(encoding="utf-8"))
 
     # Edit link is re-rooted onto host_root, not the tmp_path runtime location.
     assert "editmd:///C:/_local/mcRepos/content/roles/qa.md" in content

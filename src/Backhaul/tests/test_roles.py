@@ -225,9 +225,30 @@ def test_build_launch_link_omits_folder_line_without_project_root(tmp_path: Path
 
 
 def test_build_launch_link_uses_code_scheme_when_launch_target_is_code(tmp_path: Path):
-    """BH_003: launch_target: code on the role page should build a claude://code/new link
-    instead of the default claude://cowork/new — foundation.claude_link.build_code_link
-    existed unused before this, and launch.py hardcoded build_cowork_link regardless."""
+    """BH_003 + 2026-09-27 correction: launch_target: code on the role page should build a
+    claude-cli://open link (a local Claude Code session), not claude://cowork/new. No
+    project-folder preamble text either — a local session already starts in the real
+    directory, so project_root becomes the link's own cwd param instead."""
+    roles_root = tmp_path / "roles"
+    path = _create.create_role(roles_root=roles_root, title="Dev", slug="dev", launch_target="code")
+    doc = _frontmatter.parse(path)
+    doc.body = doc.body.replace(
+        "(Write the actual bootstrap prompt here: what the role is, what persona it plays if any, what\n"
+        "to read before doing anything else — orient, instruments, where the work currently stands —\n"
+        "then \"hold your lane\" boundaries, then instructions to summarize back and wait for input\n"
+        "rather than starting work immediately.)",
+        "You are Dev.",
+    )
+    _frontmatter.write(doc)
+
+    link = _launch.build_launch_link(path, project_root=r"C:\_local\source\LunaFlow_A")
+    assert link == (
+        "claude-cli://open?q=You%20are%20Dev."
+        "&cwd=C%3A%5C_local%5Csource%5CLunaFlow_A"
+    )
+
+
+def test_build_launch_link_code_target_omits_cwd_without_project_root(tmp_path: Path):
     roles_root = tmp_path / "roles"
     path = _create.create_role(roles_root=roles_root, title="Dev", slug="dev", launch_target="code")
     doc = _frontmatter.parse(path)
@@ -241,7 +262,36 @@ def test_build_launch_link_uses_code_scheme_when_launch_target_is_code(tmp_path:
     _frontmatter.write(doc)
 
     link = _launch.build_launch_link(path)
-    assert link == "claude://code/new?q=You%20are%20Dev."
+    assert link == "claude-cli://open?q=You%20are%20Dev."
+
+
+def test_build_launch_link_code_target_ignores_repo_url_and_repo_ref(tmp_path: Path):
+    """A local Claude Code session doesn't have Cowork's fresh-sandbox install problem, so
+    repo_url/repo_ref (the pip-install preamble's inputs) are accepted but do nothing here --
+    no pip install line, no change to the link at all versus omitting them."""
+    roles_root = tmp_path / "roles"
+    path = _create.create_role(roles_root=roles_root, title="Dev", slug="dev", launch_target="code")
+    doc = _frontmatter.parse(path)
+    doc.body = doc.body.replace(
+        "(Write the actual bootstrap prompt here: what the role is, what persona it plays if any, what\n"
+        "to read before doing anything else — orient, instruments, where the work currently stands —\n"
+        "then \"hold your lane\" boundaries, then instructions to summarize back and wait for input\n"
+        "rather than starting work immediately.)",
+        "You are Dev.",
+    )
+    _frontmatter.write(doc)
+
+    link = _launch.build_launch_link(
+        path,
+        project_root=r"C:\_local\source\LunaFlow_A",
+        repo_url="https://github.com/amkeyte/Backhaul",
+        repo_ref="dev",
+    )
+    assert "pip" not in link
+    assert link == (
+        "claude-cli://open?q=You%20are%20Dev."
+        "&cwd=C%3A%5C_local%5Csource%5CLunaFlow_A"
+    )
 
 
 def test_build_launch_link_includes_pip_install_line_when_repo_url_given(tmp_path: Path):
@@ -290,6 +340,46 @@ def test_build_launch_link_strips_trailing_git_suffix_from_repo_url(tmp_path: Pa
     decoded = urllib.parse.unquote(link[len("claude://cowork/new?q="):])
     assert "Backhaul.git.git" not in decoded
     assert 'git+https://github.com/amkeyte/Backhaul.git#subdirectory=src/Backhaul' in decoded
+
+
+def test_build_launch_link_pins_repo_ref_when_given(tmp_path: Path):
+    roles_root = tmp_path / "roles"
+    path = _create.create_role(roles_root=roles_root, title="QA", slug="qa")
+    doc = _frontmatter.parse(path)
+    doc.body = doc.body.replace(
+        "(Write the actual bootstrap prompt here: what the role is, what persona it plays if any, what\n"
+        "to read before doing anything else — orient, instruments, where the work currently stands —\n"
+        "then \"hold your lane\" boundaries, then instructions to summarize back and wait for input\n"
+        "rather than starting work immediately.)",
+        "You are QA.",
+    )
+    _frontmatter.write(doc)
+
+    link = _launch.build_launch_link(
+        path, repo_url="https://github.com/amkeyte/Backhaul", repo_ref="dev"
+    )
+    decoded = urllib.parse.unquote(link[len("claude://cowork/new?q="):])
+    assert 'git+https://github.com/amkeyte/Backhaul.git@dev#subdirectory=src/Backhaul' in decoded
+
+
+def test_build_launch_link_ignores_repo_ref_without_repo_url(tmp_path: Path):
+    roles_root = tmp_path / "roles"
+    path = _create.create_role(roles_root=roles_root, title="QA", slug="qa")
+    doc = _frontmatter.parse(path)
+    doc.body = doc.body.replace(
+        "(Write the actual bootstrap prompt here: what the role is, what persona it plays if any, what\n"
+        "to read before doing anything else — orient, instruments, where the work currently stands —\n"
+        "then \"hold your lane\" boundaries, then instructions to summarize back and wait for input\n"
+        "rather than starting work immediately.)",
+        "You are QA.",
+    )
+    _frontmatter.write(doc)
+
+    # repo_ref with no repo_url is meaningless -- no pip install line to attach it to at all.
+    link = _launch.build_launch_link(path, repo_ref="dev")
+    decoded = urllib.parse.unquote(link[len("claude://cowork/new?q="):])
+    assert "pip install" not in decoded
+    assert "@dev" not in decoded
 
 
 def test_build_launch_link_none_without_bootstrap_prompt(tmp_path: Path):
@@ -375,6 +465,28 @@ def test_build_index_launch_link_includes_pip_install_when_repo_url_given(tmp_pa
     assert 'pip install "git+https://github.com/amkeyte/Backhaul.git#subdirectory=src/Backhaul"' in decoded
 
 
+def test_build_index_launch_link_pins_repo_ref_when_given(tmp_path: Path):
+    roles_root = tmp_path / "roles"
+    path = _create.create_role(roles_root=roles_root, title="QA", slug="qa")
+    doc = _frontmatter.parse(path)
+    doc.body = doc.body.replace(
+        "(Write the actual bootstrap prompt here: what the role is, what persona it plays if any, what\n"
+        "to read before doing anything else — orient, instruments, where the work currently stands —\n"
+        "then \"hold your lane\" boundaries, then instructions to summarize back and wait for input\n"
+        "rather than starting work immediately.)",
+        "You are QA.",
+    )
+    _frontmatter.write(doc)
+
+    out = tmp_path / "ROLES_INDEX.md"
+    _index.build_index(
+        roles_root, out, repo_url="https://github.com/amkeyte/Backhaul", repo_ref="dev"
+    )
+    content = out.read_text(encoding="utf-8")
+    decoded = urllib.parse.unquote(content)
+    assert 'git+https://github.com/amkeyte/Backhaul.git@dev#subdirectory=src/Backhaul' in decoded
+
+
 def test_build_index_edit_link_uses_host_root_when_given(tmp_path: Path):
     # Real backhaul/ convention: content_roots.roles is <project>/backhaul/roles.
     roles_root = tmp_path / "mcRepos" / "backhaul" / "roles"
@@ -437,3 +549,50 @@ def test_build_index_includes_header_with_dashboard_path(tmp_path: Path):
     content = out.read_text(encoding="utf-8")
     assert content.startswith("<!-- bh-header:start -->")
     assert "**mcRepos** — [Dashboard](BACKHAUL.md)" in content
+
+
+def _make_role_with_prompt(roles_root: Path, title: str, slug: str, prompt: str) -> None:
+    path = _create.create_role(roles_root=roles_root, title=title, slug=slug)
+    doc = _frontmatter.parse(path)
+    start = doc.body.index("(Write the actual bootstrap prompt here")
+    end = doc.body.index("rather than starting work immediately.)") + len("rather than starting work immediately.)")
+    doc.body = doc.body[:start] + prompt + doc.body[end:]
+    _frontmatter.write(doc)
+
+
+def test_build_index_with_launch_path_moves_launch_links_to_their_own_page(tmp_path: Path):
+    roles_root = tmp_path / "roles"
+    _make_role_with_prompt(roles_root, "QA", "qa", "You are QA. " + "x" * 2000)
+    out = tmp_path / "ROLES_INDEX.md"
+    launch = tmp_path / "ROLES_LAUNCH.md"
+
+    _index.build_index(roles_root, out, launch_path=launch, project_root=r"C:\_local\source\LunaFlow_A")
+
+    index = out.read_text(encoding="utf-8")
+    page = launch.read_text(encoding="utf-8")
+    assert "claude://" not in index
+    assert "| Launch |" not in index
+    assert "Launch links: [ROLES_LAUNCH.md](ROLES_LAUNCH.md)" in index
+    assert "[QA](roles/qa.md)" in index
+    assert "| Role | Launch |" in page
+    assert "[Launch](claude://cowork/new?q=" in page
+    assert "[QA](roles/qa.md)" in page
+    assert len(index) < len(page)
+
+
+def test_build_index_with_launch_path_writes_no_page_when_no_role_has_a_prompt(tmp_path: Path):
+    roles_root = tmp_path / "roles"
+    roles_root.mkdir(parents=True)
+    doc = _frontmatter.ParsedDoc(
+        frontmatter={"id": "empty", "slug": "empty", "title": "Empty"},
+        body="# Empty\n\nNo bootstrap prompt section at all.\n",
+        path=roles_root / "empty.md",
+    )
+    _frontmatter.write(doc)
+    out = tmp_path / "ROLES_INDEX.md"
+    launch = tmp_path / "ROLES_LAUNCH.md"
+
+    _index.build_index(roles_root, out, launch_path=launch)
+
+    assert not launch.exists()
+    assert "Launch links:" not in out.read_text(encoding="utf-8")

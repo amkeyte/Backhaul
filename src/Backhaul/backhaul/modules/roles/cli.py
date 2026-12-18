@@ -116,7 +116,7 @@ def _cmd_new(args: argparse.Namespace) -> int:
         roles_root, _index_path(roles_root),
         dashboard_path=_dashboard_path(roles_root), project_name=_config.get_project_name(cfg),
         project_root=_project_root(roles_root, host_root), repo_url=_config.get_repo_url(cfg),
-        host_root=host_root,
+        repo_ref=_config.get_repo_ref(cfg), host_root=host_root,
     )
     print(f"OK: created {path.name}")
     return 0
@@ -132,11 +132,13 @@ def _cmd_index(args: argparse.Namespace) -> int:
         "project_name": _config.get_project_name(cfg),
         "project_root": _project_root(roles_root, host_root),
         "repo_url": _config.get_repo_url(cfg),
+        "repo_ref": _config.get_repo_ref(cfg),
         "host_root": host_root,
     }
     if args.title:
         kwargs["title"] = args.title
-    _index.build_index(roles_root, out, **kwargs)
+    # Launch links go to ROLES_LAUNCH.md beside the roster: each one carries a whole URL-encoded prompt.
+    _index.build_index(roles_root, out, launch_path=out.with_name("ROLES_LAUNCH.md"), **kwargs)
     print(f"OK: wrote index to {out}")
     return 0
 
@@ -173,7 +175,8 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
         roles_root, index_path,
         dashboard_path=dashboard_path, project_name=project_name,
         project_root=_project_root(roles_root, host_root), repo_url=_config.get_repo_url(cfg),
-        host_root=host_root,
+        repo_ref=_config.get_repo_ref(cfg), host_root=host_root,
+        launch_path=index_path.with_name("ROLES_LAUNCH.md"),
     )
     print(f"OK: refreshed {count} role(s), rebuilt the roster at {index_path}")
     return 0
@@ -190,7 +193,7 @@ def _cmd_projects(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="bhrole", description="BackhaulRole — agent-role page CLI.")
+    p = argparse.ArgumentParser(prog="bhrole", description="BackhaulRole - agent-role page CLI.")
     p.add_argument(
         "--version", action="version", version=_build_info.format_version_string("bhrole"),
         help="Print package version (plus branch/commit when running from a git checkout) and exit.",
@@ -205,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
     p_new.add_argument("--slug", default=None, help="Defaults to a slugified --title.")
     p_new.add_argument("--persona", default=None, help='Optional named voice, e.g. "Lothar".')
     p_new.add_argument("--purpose", default=None, help="One-liner shown in the roster.")
-    p_new.add_argument("--authority", default=None, help="Free text — what this role can decide/block vs. propose.")
+    p_new.add_argument("--authority", default=None, help="Free text - what this role can decide/block vs. propose.")
     p_new.add_argument("--reports-to", default=None, help="Another role's slug, if this one reports to it.")
     p_new.add_argument("--status", default="active", choices=["active", "retired"])
     p_new.add_argument(

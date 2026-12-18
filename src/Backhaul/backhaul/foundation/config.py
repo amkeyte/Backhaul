@@ -207,6 +207,20 @@ def get_repo_url(config: dict[str, Any]) -> str | None:
     return str(url) if url else None
 
 
+def get_repo_ref(config: dict[str, Any]) -> str | None:
+    """Return the git ref (branch, tag, or commit) every role's Launch link should pip-install
+    from, if configured — e.g. "dev". Optional; omitted (the default) means the generated
+    install line has no ref at all, so pip/git resolve their own default branch, same behavior
+    as before this field existed. Project-wide, not per-role or per-client: `repo_url` is
+    already one value per project, and this rides the same axis — pinning just one client's
+    roles to a different branch while others stay on the default would need a per-role override
+    this project doesn't have yet. Meant for exactly the situation that motivated it: pointing
+    every role at an unreleased branch during testing, then unsetting it once that branch merges
+    to the project's normal default."""
+    ref = config.get("repo_ref")
+    return str(ref) if ref else None
+
+
 def find_config_upward(start: Path) -> Path | None:
     """Search `start` and each of its parents for a project's `backhaul/config.local.json`,
     git-`.git`-style. Returns None if nothing is found before reaching the filesystem root.
