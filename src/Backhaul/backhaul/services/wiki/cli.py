@@ -15,11 +15,13 @@ from backhaul.foundation import build_info as _build_info
 from backhaul.foundation import clients as _clients
 from backhaul.foundation import config as _config
 from backhaul.foundation import frontmatter as _frontmatter
+from backhaul.foundation import lint as _lint
 from backhaul.foundation import projects as _projects
 
 from . import create as _create
 from . import defaults as _defaults
 from . import index as _index
+from . import split as _split
 
 # Backhaul/src/Backhaul/backhaul/services/wiki/cli.py -> parents[5] is the repo root.
 _REPO_ROOT = Path(__file__).resolve().parents[5]
@@ -190,6 +192,45 @@ def _cmd_projects(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_split(args: argparse.Namespace) -> int:
+    cfg = _config.load_config(_resolve_config_path(args))
+    wiki_root = _wiki_root(cfg)
+    try:
+        result = _split.split_page(
+            wiki_root=wiki_root, page=args.page, title=args.title, sections=args.section,
+            roots=_lint.content_roots(cfg), slug=args.slug, summary=args.summary,
+            dry_run=args.dry_run,
+        )
+    except _split.SplitError as e:
+        print(f"FAIL: {e}", file=sys.stderr)
+        return 1
+
+    would = "would " if args.dry_run else ""
+    new_page = result.new_page.relative_to(wiki_root.resolve()).as_posix()
+    print(f"{would}move {len(result.sections)} section(s) into {new_page}:")
+    for name, count in result.sections:
+        print(f"  {name} ({count} lines)")
+    print(f"{would}rewrite {sum(result.links.values())} link(s) in {len(result.links)} file(s)")
+    if args.dry_run:
+        print("OK: dry run, nothing written")
+        return 0
+
+    index_path = _index_path(wiki_root)
+    dashboard_path = _dashboard_path(cfg, wiki_root)
+    project_name = _config.get_project_name(cfg)
+    clients = _clients.get_clients(cfg)
+    _index.refresh_header(
+        result.new_page, index_path,
+        dashboard_path=dashboard_path, project_name=project_name, clients=clients,
+    )
+    _index.build_tree(
+        wiki_root, index_path,
+        dashboard_path=dashboard_path, project_name=project_name, clients=clients,
+    )
+    print(f"OK: split; the files as they were are in {result.backup}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="bhw", description="BackhaulWiki - wiki page CLI.")
     p.add_argument(
@@ -221,6 +262,15 @@ def main(argv: list[str] | None = None) -> int:
         help="Recompute every page's header and rebuild the index against this machine's real paths.",
     )
     p_refresh.set_defaults(func=_cmd_refresh)
+
+    p_split = sub.add_parser("split", help="Move sections of a page into a new page and fix every link to them.")
+    p_split.add_argument("page", help='The page to split, by id, e.g. "frontiermode/architecture/boss".')
+    p_split.add_argument("--section", action="append", default=[], help="A section's heading or anchor. Repeat for more.")
+    p_split.add_argument("--title", required=True, help="Title of the new page.")
+    p_split.add_argument("--slug", default=None, help="Defaults to a slugified --title.")
+    p_split.add_argument("--summary", default=None)
+    p_split.add_argument("--dry-run", action="store_true", help="Say what would move and how many links would change, and write nothing.")
+    p_split.set_defaults(func=_cmd_split)
 
     p_seed = sub.add_parser("seed-meta", help="Install the canonical module-usage pages (bht/bhw/bhrm/...) into this project's wiki.")
     p_seed.add_argument("--category", default="meta", help='Defaults to "meta".')

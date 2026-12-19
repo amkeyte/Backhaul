@@ -196,6 +196,14 @@ def build_tree(
     def page_for(folder: tuple[str, ...]) -> Path:
         return wiki_root.joinpath(*folder, FOLDER_INDEX_NAME) if folder else output_path
 
+    def front_page(folder: tuple[str, ...]) -> dict | None:
+        """The folder's landing page, else the page beside it with its name (what a split
+        leaves behind: boss.md next to boss/)."""
+        inside = _landing_page(folder, folders[folder])
+        if inside is not None or not folder:
+            return inside
+        return next((i for i in folders[folder[:-1]] if i["_path"].stem == folder[-1]), None)
+
     def count(folder: tuple[str, ...]) -> int:
         return sum(len(items) for key, items in folders.items() if key[: len(folder)] == folder)
 
@@ -230,7 +238,7 @@ def build_tree(
         if not folder:
             lines += [f"[All pages in one list]({_relpath(all_path, here)})", ""]
 
-        landing = _landing_page(folder, items)
+        landing = front_page(folder)
         if landing is not None:
             page = validate(landing)
             about = f" — {page.summary}" if page.summary else ""
@@ -244,7 +252,7 @@ def build_tree(
         if subfolders:
             lines += ["## Folders", "", "| Folder | Pages | About |", "|---|---|---|"]
             for sub in subfolders:
-                front = _landing_page(sub, folders[sub])
+                front = front_page(sub)
                 about = (validate(front).summary or "") if front else ""
                 lines.append(f"| [{sub[-1]}]({_relpath(page_for(sub), here)}) | {count(sub)} | {about} |")
             lines.append("")

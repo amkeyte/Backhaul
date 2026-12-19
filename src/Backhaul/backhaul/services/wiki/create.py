@@ -18,7 +18,7 @@ from .schema import WikiFrontmatter
 _TEMPLATE_PATH = Path(__file__).parent / "templates" / "page.md.tmpl"
 
 
-def create_page(
+def render_page(
     *,
     wiki_root: str | Path,
     category: str,
@@ -28,13 +28,12 @@ def create_page(
     keywords: str | None = None,
     status: str = "draft",
     today: date | None = None,
-) -> Path:
-    """Create a new wiki page under wiki_root/<category>/<slug>.md and return its path.
+) -> tuple[Path, str]:
+    """A new page's path, wiki_root/<category>/<slug>.md, and content. Writes nothing.
 
     category may be nested (e.g. "reference/conventions") — each segment becomes a real
     subdirectory, since the path *is* the identity for BHW (no registry, unlike BHT's UID
-    scheme). Refuses to overwrite an existing page (foundation.filesafety.safe_write's
-    default behavior).
+    scheme).
     """
     wiki_root = Path(wiki_root)
     category = category.strip("/")
@@ -60,6 +59,12 @@ def create_page(
     # Field order in the file: id first (human-scannable), then the rest as declared.
     fm = {"id": fm.pop("id"), **fm}
 
-    content = _frontmatter.serialize(_frontmatter.ParsedDoc(frontmatter=fm, body=body))
+    return page_path, _frontmatter.serialize(_frontmatter.ParsedDoc(frontmatter=fm, body=body))
+
+
+def create_page(**kwargs) -> Path:
+    """Write the page render_page describes and return its path. Refuses to overwrite an
+    existing page (foundation.filesafety.safe_write's default behavior)."""
+    page_path, content = render_page(**kwargs)
     filesafety.safe_write(page_path, content, overwrite=False)
     return page_path

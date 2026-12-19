@@ -108,7 +108,7 @@ headers link to it, so after setting or moving it run `backhaul dashboard`, then
 
 ## lint
 
-`backhaul lint [--check orphaned,links] [--format text|json]` audits content for two generic
+`backhaul lint [--check orphaned,links,anchors] [--format text|json]` audits content for three generic
 markdown-graph problems, walked across every content root this project has configured (tickets,
 wiki, and roadmap/roles when both a content root and the module are enabled) — not one service
 at a time, since a ticket can link to a wiki page and vice versa.
@@ -124,6 +124,10 @@ at a time, since a ticket can link to a wiki page and vice versa.
   Skips `http(s)://`, `mailto:`, `editmd:`, `openfolder:`, `claude:` — none of those are local
   paths to check. Also skips a link marked `<!-- historical-link -->` on the same line (see
   below) — a deliberate reference to something that's gone, not a mistake.
+
+- **anchors** — a `#section` link into a markdown file that has no such heading. A heading's
+  anchor is its text in lower case, punctuation dropped, spaces turned to `-`. The
+  `<!-- historical-link -->` marker excuses a link here too.
 
 ### Historical links (BH_015)
 
@@ -160,7 +164,7 @@ Exit codes: `0` clean, `1` findings (informational, not a hard failure on its ow
 ```
 backhaul dashboard [--output PATH]
 backhaul refresh
-backhaul lint [--check orphaned,links] [--format text|json]
+backhaul lint [--check orphaned,links,anchors] [--format text|json]
 backhaul projects
 ```
 

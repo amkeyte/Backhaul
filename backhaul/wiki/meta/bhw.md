@@ -56,10 +56,26 @@ The wiki is browsed as a tree, so nobody has to read one long list:
 - `WIKI_ALL.md` holds every page in one list. Search it to find a page; drill down to browse.
 
 A folder's **landing page** is a hand-written page named after it (`satchel/satchel.md`, or
-`_satchel.md`). Its summary also describes the folder in the list above it.
+`_satchel.md`). A page beside the folder with its name (`satchel.md` next to `satchel/`) counts
+too. Its summary also describes the folder in the list above it.
 
 In page headers each category folder links to its index. A page in a client's wiki folder
 trails back through that client's dashboard instead (see [backhaul.md](backhaul.md)).
+
+## Splitting a big page
+
+`bhw split` moves sections of a page into a new page and fixes every link to them:
+
+```
+bhw split design/boss --title "Boss abilities" --slug abilities --section "Abilities" --section "Spawn" --dry-run
+```
+
+A section is named by its heading or its `#anchor`, and takes its sub-sections with it. The new
+page goes in the folder named after the source (`design/boss/abilities.md`), and `design/boss.md`
+stays put as that folder's front page, so links to the page as a whole don't change. Each moved
+heading stays behind with a pointer. Links in every content root are rewritten, including the
+`#section` part. `--dry-run` says what would change and writes nothing. A real run first copies
+every file it will change to `backhaul/split-backup/`.
 
 ## Cross-references: use real relative links, not double brackets
 
@@ -93,6 +109,7 @@ broken link.
 ```
 bhw new --category <cat> --title "..." [--slug code] [--summary "..."] [--status draft]
 bhw index [--output PATH] [--category <prefix>] [--title "..."]   # --category or --output writes one flat list instead
+bhw split <page> --title "..." --section "..." [--slug code] [--summary "..."] [--dry-run]
 bhw refresh                 # recompute breadcrumbs + rebuild the indexes
 bhw seed-meta [--category meta]   # install this project's canonical module-usage pages into another project
 bhw projects

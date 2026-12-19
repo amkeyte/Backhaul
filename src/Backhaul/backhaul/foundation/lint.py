@@ -2,13 +2,13 @@
 project actually has configured (tickets, wiki, roadmap, roles) — not just one service's own
 root, since a link written in a ticket can point at a wiki page and vice versa. See BH_004 and
 its Design section for the full rationale on why this lives here (not `services/wiki`) and why
-only these two checks ship in v1.
+only these checks ship.
 
 Read-only. Never writes, never guesses a fix — deciding where to link an orphan from, or what a
 broken link should point at instead, is an editorial call this module can't make. Report the
 findings; let the human (or the agent working the ticket) decide.
 
-Two checks, both fully generic markdown-graph problems — no project-specific convention
+Three checks, all fully generic markdown-graph problems — no project-specific convention
 knowledge required, unlike the LunaFlow-specific checks (status drift, missing Decision
 sections, deprecation markers) this deliberately leaves out of v1.
 """
@@ -19,9 +19,10 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from . import config as _config
+from . import headings as _headings
 from . import markers as _markers
 
 #: `[text](target)` or `[text](target "title")` — the two markdown link forms this repo's
@@ -54,7 +55,7 @@ _HISTORICAL_LINK_MARKER = "<!-- historical-link -->"
 #: inside a scanned root.
 _EXEMPT_FILENAMES = frozenset({"client-uids.md"})
 
-CHECKS = ("orphaned", "links")
+CHECKS = ("orphaned", "links", "anchors")
 
 
 class LintError(ValueError):
@@ -74,27 +75,27 @@ class Finding:
         return f"{self.check}: {self.path} — {self.message}"
 
 
-def _content_roots(config: dict[str, Any]) -> dict[str, Path]:
+def content_roots(config: dict[str, Any]) -> dict[str, Path]:
     """Every content root this project's config actually has. Tickets/wiki are always present
     (baseline services); roadmap/roles only count when both a content_roots entry *and* the
     module are enabled — same gating dashboard.py's own cross-cutting build already uses, so
     lint never walks a folder the rest of the CLI would refuse to touch."""
-    content_roots = config.get("content_roots", {})
+    configured = config.get("content_roots", {})
     enabled = set(_config.get_enabled_modules(config))
 
     roots: dict[str, Path] = {}
-    if "tickets" in content_roots:
-        roots["tickets"] = Path(content_roots["tickets"])
-    if "wiki" in content_roots:
-        roots["wiki"] = Path(content_roots["wiki"])
-    if "roadmap" in content_roots and "roadmap" in enabled:
-        roots["roadmap"] = Path(content_roots["roadmap"])
-    if "roles" in content_roots and "roles" in enabled:
-        roots["roles"] = Path(content_roots["roles"])
+    if "tickets" in configured:
+        roots["tickets"] = Path(configured["tickets"])
+    if "wiki" in configured:
+        roots["wiki"] = Path(configured["wiki"])
+    if "roadmap" in configured and "roadmap" in enabled:
+        roots["roadmap"] = Path(configured["roadmap"])
+    if "roles" in configured and "roles" in enabled:
+        roots["roles"] = Path(configured["roles"])
     return roots
 
 
-def _all_md_files(roots: dict[str, Path]) -> list[Path]:
+def all_md_files(roots: dict[str, Path]) -> list[Path]:
     files: list[Path] = []
     for root in roots.values():
         if root.is_dir():
@@ -126,7 +127,7 @@ def _resolve_target(source: Path, target: str) -> Path | None:
 
 def find_orphaned(roots: dict[str, Path]) -> list[Finding]:
     """A .md file under any given root that no other file (in any root) links to."""
-    files = _all_md_files(roots)
+    files = all_md_files(roots)
     linked: set[Path] = set()
 
     for f in files:
@@ -161,7 +162,7 @@ def find_broken_links(roots: dict[str, Path]) -> list[Finding]:
     Skips a link marked `<!-- historical-link -->` on the same line (see BH_015) — a
     deliberate reference to something that's gone, not a mistake to flag.
     """
-    files = _all_md_files(roots)
+    files = all_md_files(roots)
     findings = []
 
     for f in files:
@@ -182,7 +183,29 @@ def find_broken_links(roots: dict[str, Path]) -> list[Finding]:
     return findings
 
 
-_CHECK_FUNCS = {"orphaned": find_orphaned, "links": find_broken_links}
+def find_broken_anchors(roots: dict[str, Path]) -> list[Finding]:
+    """A `#section` link into a markdown file that has no such heading. A missing file is
+    find_broken_links' business, and `<!-- historical-link -->` excuses a link here too."""
+    known: dict[Path, set[str]] = {}
+    findings = []
+    for f in all_md_files(roots):
+        text = f.read_text(encoding="utf-8", errors="replace")
+        for m in _LINK_RE.finditer(text):
+            target = m.group(1)
+            path_part, _, fragment = target.partition("#")
+            if not fragment or urlsplit(target).scheme or _is_marked_historical(text, m.end()):
+                continue
+            dest = (f.parent / path_part).resolve() if path_part else f.resolve()
+            if dest.suffix.lower() != ".md" or not dest.is_file():
+                continue
+            if dest not in known:
+                known[dest] = _headings.anchors(dest.read_text(encoding="utf-8", errors="replace"))
+            if unquote(fragment).lower() not in known[dest]:
+                findings.append(Finding("anchors", f, f"missing section -> {target!r}"))
+    return findings
+
+
+_CHECK_FUNCS = {"orphaned": find_orphaned, "links": find_broken_links, "anchors": find_broken_anchors}
 
 
 def run_lint(config: dict[str, Any], *, checks: list[str] | None = None) -> list[Finding]:
@@ -193,7 +216,7 @@ def run_lint(config: dict[str, Any], *, checks: list[str] | None = None) -> list
     if unknown:
         raise LintError(f"unknown check(s): {', '.join(unknown)} (known: {', '.join(CHECKS)})")
 
-    roots = _content_roots(config)
+    roots = content_roots(config)
     findings: list[Finding] = []
     for name in selected:
         findings.extend(_CHECK_FUNCS[name](roots))
