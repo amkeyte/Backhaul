@@ -6,7 +6,7 @@ title: BHW — Wiki Conventions
 summary: Wiki page ID scheme, slug convention, and CLI cheatsheet.
 keywords: null
 status: draft
-updated: '2026-08-11'
+updated: '2026-12-19'
 ---
 
 <!-- bh-header:start -->
@@ -84,12 +84,6 @@ bhw projects
 ```
 
 `--project <name>` / `--config <path>` selects the project, same as BHT.
-
-Set `host_root` in `config.local.json` if `bhw` might run somewhere other than the real machine
-(see BHT's meta page and `bhrole`'s) so Edit links stay correct regardless. That fixes links
-only — to make `bhw` itself able to read/write real content from a sandbox, export
-`BACKHAUL_LOCAL_ROOT` (see the README's "BACKHAUL_LOCAL_ROOT" section) before running any
-command.
 
 ## Related pages
 

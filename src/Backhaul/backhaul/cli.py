@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -38,18 +37,8 @@ def _resolve_config_path(args: argparse.Namespace) -> Path:
     )
 
 
-def _load_config(config_path: str | Path) -> dict:
-    """Load a config, applying BACKHAUL_LOCAL_ROOT from this process's own environment if set.
-
-    The one place in this CLI that reads that env var (see BH_028) — `foundation.config
-    .load_config()` itself deliberately doesn't anymore, so every other call to it (including
-    every test's own synthetic config) is unaffected by whatever happens to be exported in the
-    ambient shell. Real CLI invocations go through here instead."""
-    return _config.load_config(config_path, local_root=os.environ.get(_config.LOCAL_ROOT_ENV_VAR))
-
-
 def _cmd_dashboard(args: argparse.Namespace) -> int:
-    cfg = _load_config(_resolve_config_path(args))
+    cfg = _config.load_config(_resolve_config_path(args))
     tickets_root = Path(cfg["content_roots"]["tickets"])
     wiki_root = Path(cfg["content_roots"]["wiki"])
 
@@ -112,10 +101,9 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
     `enabled_modules: []` for roadmap/roles just skips those steps cleanly rather than erroring.
     Lint findings are printed but never fail this command — lint is diagnostic, not a gate.
     """
-    cfg = _load_config(_resolve_config_path(args))
+    cfg = _config.load_config(_resolve_config_path(args))
     tickets_root = Path(cfg["content_roots"]["tickets"])
     wiki_root = Path(cfg["content_roots"]["wiki"])
-    host_root = _config.get_host_root(cfg)
     project_name = _config.get_project_name(cfg)
 
     board_path = tickets_root.parent / "BOARD.md"
@@ -124,11 +112,11 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
 
     _ticket_board.build_board(
         tickets_root, board_path,
-        dashboard_path=output_path, project_name=project_name, host_root=host_root,
+        dashboard_path=output_path, project_name=project_name,
     )
     _wiki_index.build_index(
         wiki_root, index_path,
-        dashboard_path=output_path, project_name=project_name, host_root=host_root,
+        dashboard_path=output_path, project_name=project_name,
     )
 
     enabled_modules = _config.get_enabled_modules(cfg)
@@ -153,12 +141,10 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
     if "roles" in content_roots and "roles" in enabled_modules:
         roles_root = Path(content_roots["roles"])
         roles_index_path = roles_root.parent / "ROLES_INDEX.md"
-        roles_project_root = host_root if host_root is not None else roles_root.parent.parent
         _roles_index.build_index(
             roles_root, roles_index_path,
             dashboard_path=output_path, project_name=project_name,
-            project_root=roles_project_root, repo_url=_config.get_repo_url(cfg),
-            repo_ref=_config.get_repo_ref(cfg), host_root=host_root,
+            project_root=roles_root.parent.parent,
             launch_path=roles_index_path.with_name("ROLES_LAUNCH.md"),
         )
 
@@ -192,7 +178,7 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
 
 
 def _cmd_lint(args: argparse.Namespace) -> int:
-    cfg = _load_config(_resolve_config_path(args))
+    cfg = _config.load_config(_resolve_config_path(args))
     checks = [c.strip() for c in args.check.split(",") if c.strip()] if args.check else None
 
     try:

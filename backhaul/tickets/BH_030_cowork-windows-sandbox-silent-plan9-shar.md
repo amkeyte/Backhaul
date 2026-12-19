@@ -3,7 +3,7 @@ id: BH_030
 uid: BH
 number: 30
 client: BH
-status: open
+status: done
 title: 'Cowork Windows sandbox: silent Plan9 share-mount failure (KB5124008)'
 context: 'Symptom: device_bash (and any shell tool routed through the Windows Cowork
   sandbox VM) fails on every command, including trivial ones, with: "sandbox-helper:
@@ -41,7 +41,7 @@ context: 'Symptom: device_bash (and any shell tool routed through the Windows Co
   symptom/cause/fix reference, not an incident narrative.'
 priority: normal
 opened: '2026-09-09'
-closed: null
+closed: '2026-12-19'
 ---
 
 <!-- board:start -->
@@ -53,6 +53,7 @@ Cowork Windows sandbox: silent Plan9 share-mount failure (KB5124008)
 
 ## Log
 
+- 2026-12-19: Closed as moot: the owner no longer uses Cowork (see BH_031). The symptom and fix above stay here if it is ever needed.
 - 2026-09-09: Ticket opened.
 <!-- bh-header:start -->
 **Backhaul** — [Dashboard](../../BACKHAUL.md) · [Board](../BOARD.md) · [Folder](openfolder:///C:/_local/source/Backhaul)

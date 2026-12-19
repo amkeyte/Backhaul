@@ -2,8 +2,7 @@
 (editmd:, openfolder:, ...) that let Chrome-rendered markdown launch local Windows programs.
 
 Pure string manipulation — no OS-specific path resolution (no Path.resolve(), no filesystem
-checks) — so it produces the same result whether generated on Windows or in a Linux dev
-sandbox, and is honestly unit-testable without a real Windows machine.
+checks) — so it produces the same result whether generated on Windows or on Linux, and is honestly unit-testable without a real Windows machine.
 
 The actual OS integration (registry entry + VBScript that decodes this URI and shells out to
 notepad++.exe / explorer.exe) lives in modules/handlers/<name>/ — this module only builds and

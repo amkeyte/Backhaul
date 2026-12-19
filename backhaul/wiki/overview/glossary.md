@@ -7,7 +7,7 @@ summary: 'Terminology used across Backhaul: services, modules, config, identity,
   roadmap concepts.'
 keywords: null
 status: published
-updated: '2026-08-11'
+updated: '2026-12-19'
 ---
 
 <!-- bh-header:start -->
@@ -118,8 +118,7 @@ glossary keeps referring back to.
 
 - **refresh** — the CLI subcommand (`bht refresh` / `bhw refresh` / `bhrm refresh`) that
   recomputes every file's header/links and rebuilds the indexer, against this machine's real,
-  resolved paths — for when content was generated somewhere else (a different checkout path,
-  a dev sandbox).
+  resolved paths — for when content was generated somewhere else (a different checkout path).
 
 - **ROADMAP_INDEX.md** — a project's roadmap indexer: every UID's graph, sectioned
   separately (graphs are never merged), regenerated wholesale by `bhrm index` / `bhrm refresh`.

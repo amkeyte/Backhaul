@@ -20,7 +20,7 @@ rather than via `import backhaul` / `from backhaul import __version__` — a bar
 of "backhaul" is unsafe here: every Backhaul-managed project has its own content folder
 literally named `backhaul/` (tickets/wiki/roadmap/roles/config.local.json — see any project's
 own `content_roots`), and when a CLI runs with that project's root as cwd (the common case —
-BACKHAUL_LOCAL_ROOT workflows do exactly this), that plain directory can shadow the real
+running from the project folder does exactly this), that plain directory can shadow the real
 installed package as a same-named namespace package if it resolves before the real one on
 sys.path. Discovered while building this module: `from backhaul import __version__` raised
 `ImportError: cannot import name '__version__' from 'backhaul' (unknown location)` when run

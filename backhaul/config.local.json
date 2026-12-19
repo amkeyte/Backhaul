@@ -10,6 +10,5 @@
   "enabled_modules": ["roadmap", "roles"],
   "client_folders": {
     "BH": "C:\\_local\\source\\Backhaul"
-  },
-  "host_root": "C:\\_local\\source\\Backhaul"
+  }
 }

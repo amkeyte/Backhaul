@@ -6,7 +6,7 @@ title: Backhaul — System Overview
 summary: Setup, project registry, module usage, and repo layout overview.
 keywords: null
 status: published
-updated: '2026-08-11'
+updated: '2026-12-19'
 ---
 
 <!-- bh-header:start -->
@@ -148,25 +148,9 @@ for standing up a fresh agent session in that role. Optional — add `"roles"` t
 Unlike BHT/BHW/BHRM, role pages use a **flat slug identity** — a role's `id` is just its
 `slug`, no numbering or shared registry — since a project's role set is a short list, not a
 growing tree. A role page carrying a `## Session bootstrap prompt` heading + fenced code block
-gets a **Launch link** on `ROLES_INDEX.md`: a `claude://cowork/new?q=<prompt>` deep link that
-opens a new Cowork session with the bootstrap prompt already in the composer, ready to send. A
-role page without that section just has no Launch link.
-
-The link deliberately doesn't auto-attach the project folder via `folder=` — on Windows, `q`
-combined with `folder` was observed to flash the prefilled text and then silently clear it
-before it could be sent. `bhrole` instead folds the project root into the prompt text itself
-("This role's project folder is `<path>`. If you don't already have file access to it, call
-your folder-request tool now to prompt me for it — don't just tell me you don't have access."),
-so the role actually triggers a real permission prompt instead of just noting the limitation in
-chat and leaving the human to notice and attach the folder manually.
-
-A launched session is also a bare sandbox — no Backhaul source, nothing pip-installed. Set
-`repo_url` in that project's `config.local.json` to this checkout's own git remote (e.g.
-`"https://github.com/amkeyte/Backhaul"`) and every Launch link gets a `pip install
-"git+<repo_url>.git#subdirectory=src/Backhaul" --break-system-packages` line prepended too, so
-the role installs its own CLI before asking for folder access. That reinstalls from
-`origin/master` every session, so it only ever sees what's actually been pushed — commit and
-push before expecting a freshly launched session to have the latest `bhrole`.
+gets a **Launch link** on `ROLES_LAUNCH.md`: a `claude-cli://open?q=<prompt>&cwd=<project root>` deep link that opens a local
+Claude Code session in the project folder with the bootstrap prompt already in the input box,
+ready to send. A role page without that section just has no Launch link.
 
 ```
 bhrole --project lunaflow new --title "QA" --slug qa --persona "Lothar" --purpose "..." --authority "..."
@@ -178,65 +162,12 @@ The dashboard shows a `Team` line with the count of `active` roles once both the
 and the module are configured. See the `bhrole` meta wiki page (below) for the full convention
 writeup.
 
-## Running from somewhere other than the real machine (host_root)
+## Concurrent sessions
 
-Every `editmd:`/`openfolder:` Edit and Folder link, and a role's Launch-link project-folder
-line, is built from `content_roots` as configured — correct by construction when the CLI runs
-directly on the real machine (the original use case: a human in VS2022), since "where the CLI
-is reading files" and "where a human will click the link" are the same machine.
-
-A role launched into a Cowork session breaks that: it's a Linux sandbox, so it can't do file
-I/O against `content_roots` written as real Windows paths, and a translated scratch config that
-*can* do the I/O then bakes sandbox-mounted paths into every generated link instead of ones a
-human can actually open.
-
-Set `host_root` in `config.local.json` to this project's real root path (e.g.
-`"C:\\_local\\mcRepos"`) to fix this structurally: every Edit/Folder/Launch-preamble path gets
-re-rooted onto `host_root` — computed as its offset from the project root, rejoined onto
-`host_root` — instead of wherever `content_roots` currently resolves at runtime. An explicit
-`client_folders` entry is never touched (it's already expected to be a real path); only paths
-derived from `content_roots` are. Omit `host_root` to keep today's default: links are built
-straight from `content_roots` as printed, same as always.
-
-`host_root` only fixes what gets *printed*. The other direction — the CLI's own file I/O —
-still trusts `content_roots` literally, and a Windows path like `content_roots.tickets =
-"C:\\_local\\mcRepos\\backhaul\\tickets"` isn't absolute on Linux (`os.path.isabs` is false),
-so `pathlib` treats it as one opaque relative segment. Left unchecked, every write this config
-drives lands relative to wherever the CLI happened to be invoked from — a stray `BOARD.md`
-dropped at cwd, not an error, and easy to miss. `load_config()` refuses to load a config
-containing any `content_roots` path that isn't absolute on the machine actually running the
-command, specifically to turn that into a loud failure instead of a silent wrong-place write.
-
-### BACKHAUL_LOCAL_ROOT — actually doing I/O from a sandbox
-
-`host_root` fixes links; the fail-loud check above only stops the CLI from writing to the
-wrong place — neither one lets a launched role's sandbox actually *read or write* real
-content. `BACKHAUL_LOCAL_ROOT` is the runtime mount override that does: export it to tell this
-one process where the project's true root actually lives on *its own* filesystem right now
-(e.g. wherever Cowork mounted the project folder this session), and `load_config()` re-roots
-every `content_roots` value onto it before the absolute-path check runs — so a config written
-in Windows paths, which would otherwise be refused, loads and works correctly instead:
-
-```
-export BACKHAUL_LOCAL_ROOT=/sessions/<session>/mnt/mcRepos
-bht --config backhaul/config.local.json board
-```
-
-It's an environment variable, not a config field or CLI flag, on purpose: the correct value is
-different every fresh Cowork session (a per-machine `config.local.json` can't hold a value
-that changes every time), and a session issues many commands, so exporting it once beats
-repeating a flag on every call. Only `content_roots` values that fall under the project's
-computed Windows-style true root get remapped (via `PureWindowsPath`, so the split works even
-though the process itself may be on Linux) — a `client_folders` entry or any other path is
-untouched, same as `host_root`'s translation.
-
-This does not address concurrent writes from multiple sessions sharing one filesystem (e.g.
-several launched roles working the same project at once). Aggregate-file rebuilds
-(`BOARD.md`, `WIKI_INDEX.md`, `ROLES_INDEX.md`) are safe from corruption — `safe_write()`
-writes atomically — but not from lost updates, which is low-stakes since those files are
-always regenerated wholesale, never hand-edited. ID minting (`bht open`, `bhrm new`) has no
-locking and can collide under true concurrent creates; this is a known, accepted gap, not
-solved here.
+Aggregate-file rebuilds (`BOARD.md`, `WIKI_INDEX.md`, `ROLES_INDEX.md`) are safe from corruption,
+since `safe_write()` writes atomically, but not from lost updates, which is low-stakes because
+those files are always regenerated wholesale. ID minting (`bht open`, `bhrm new`) has no locking
+and can collide under true concurrent creates; this is a known, accepted gap.
 
 ## Dogfooding: Backhaul tracks itself
 

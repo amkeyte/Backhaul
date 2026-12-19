@@ -7,7 +7,7 @@ summary: 'The top-level backhaul CLI: dashboard, lint, projects — commands tha
   every service instead of belonging to one.'
 keywords: null
 status: draft
-updated: '2026-08-14'
+updated: '2026-12-19'
 ---
 
 <!-- bh-header:start -->
@@ -34,7 +34,7 @@ reading the board, the roadmap index, and the handoff tickets separately to piec
 together. Omit the field entirely (the default) and no marker line renders at all — every
 project not using this convention sees exactly today's dashboard, unchanged.
 
-Manually set, not computed — closer to `project_name`/`repo_url` (a human-maintained fact) than
+Manually set, not computed — closer to `project_name` (a human-maintained fact) than
 to `dashboard.py`'s own live counts, since no precise, project-agnostic rule for "ready" exists
 yet (unlike `frontier`'s already-precise "actionable" definition). One marker per project, not
 per roadmap UID — a project hosting multiple independent graphs (e.g. `RM_FRO` and `RM_SAT` side

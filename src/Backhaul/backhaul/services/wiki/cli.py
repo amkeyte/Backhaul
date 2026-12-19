@@ -8,7 +8,6 @@ persisted cwd. Mirrors backhaul.services.ticket.cli's structure.
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from pathlib import Path
 
@@ -35,18 +34,6 @@ def _resolve_config_path(args: argparse.Namespace) -> Path:
     )
 
 
-def _load_config(config_path: str | Path) -> dict:
-    """Load a config, applying BACKHAUL_LOCAL_ROOT from this process's own environment if set.
-
-    The one place in this CLI that reads that env var (see BH_028) — `foundation.config
-    .load_config()` itself deliberately doesn't anymore, so every other call to it (including
-    every test's own synthetic config) is unaffected by whatever happens to be exported in the
-    ambient shell. Real CLI invocations go through here instead — including `seed-meta`'s
-    second, source-project config load, since that's also a real filesystem read this process
-    might need re-rooted."""
-    return _config.load_config(config_path, local_root=os.environ.get(_config.LOCAL_ROOT_ENV_VAR))
-
-
 def _wiki_root(cfg: dict) -> Path:
     return Path(cfg["content_roots"]["wiki"])
 
@@ -64,7 +51,7 @@ def _dashboard_path(wiki_root: Path) -> Path:
 
 
 def _cmd_new(args: argparse.Namespace) -> int:
-    cfg = _load_config(_resolve_config_path(args))
+    cfg = _config.load_config(_resolve_config_path(args))
     wiki_root = _wiki_root(cfg)
     path = _create.create_page(
         wiki_root=wiki_root,
@@ -82,20 +69,19 @@ def _cmd_new(args: argparse.Namespace) -> int:
     _index.refresh_header(path, index_path, dashboard_path=dashboard_path, project_name=project_name)
     _index.build_index(
         wiki_root, index_path,
-        dashboard_path=dashboard_path, project_name=project_name, host_root=_config.get_host_root(cfg),
+        dashboard_path=dashboard_path, project_name=project_name,
     )
     print(f"OK: created {path.relative_to(wiki_root)}")
     return 0
 
 
 def _cmd_index(args: argparse.Namespace) -> int:
-    cfg = _load_config(_resolve_config_path(args))
+    cfg = _config.load_config(_resolve_config_path(args))
     wiki_root = _wiki_root(cfg)
     out = Path(args.output) if args.output else _index_path(wiki_root)
     kwargs: dict = {
         "dashboard_path": _dashboard_path(wiki_root),
         "project_name": _config.get_project_name(cfg),
-        "host_root": _config.get_host_root(cfg),
     }
     if args.category:
         kwargs["category_prefix"] = args.category
@@ -110,10 +96,10 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
     """Recompute every page's header and rebuild the index.
 
     Same purpose as `bht refresh`: fixes links generated somewhere other than this machine
-    (a different checkout path, or a dev sandbox) by recomputing them against this machine's
+    (a different checkout path) by recomputing them against this machine's
     real, resolved paths.
     """
-    cfg = _load_config(_resolve_config_path(args))
+    cfg = _config.load_config(_resolve_config_path(args))
     wiki_root = _wiki_root(cfg)
     index_path = _index_path(wiki_root)
     dashboard_path = _dashboard_path(wiki_root)
@@ -135,7 +121,7 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
 
     _index.build_index(
         wiki_root, index_path,
-        dashboard_path=dashboard_path, project_name=project_name, host_root=_config.get_host_root(cfg),
+        dashboard_path=dashboard_path, project_name=project_name,
     )
     print(f"OK: refreshed {count} page(s), rebuilt the index at {index_path}")
     return 0
@@ -145,11 +131,11 @@ def _cmd_seed_meta(args: argparse.Namespace) -> int:
     """Install the canonical module-usage pages (maintained as real wiki content in the
     "backhaul" project itself — see that project's own meta/ pages) into this project's wiki.
     Additive only: never overwrites a page that already exists here."""
-    cfg = _load_config(_resolve_config_path(args))
+    cfg = _config.load_config(_resolve_config_path(args))
     wiki_root = _wiki_root(cfg)
 
     source_cfg_path = _projects.resolve_project_config(_PROJECTS_PATH, args.source_project)
-    source_cfg = _load_config(source_cfg_path)
+    source_cfg = _config.load_config(source_cfg_path)
     source_wiki_root = _wiki_root(source_cfg)
 
     try:
@@ -170,7 +156,7 @@ def _cmd_seed_meta(args: argparse.Namespace) -> int:
     if result["created"]:
         _index.build_index(
             wiki_root, index_path,
-            dashboard_path=dashboard_path, project_name=project_name, host_root=_config.get_host_root(cfg),
+            dashboard_path=dashboard_path, project_name=project_name,
         )
 
     if result["created"]:

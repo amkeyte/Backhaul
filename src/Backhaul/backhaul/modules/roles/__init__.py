@@ -10,8 +10,8 @@ project's role set is a short, hand-curated list, not a tree. Same reasoning wik
 PathIdentity for a category tree; roles don't have one to nest into.
 
 The one thing this module has that a plain wiki page doesn't: each role's own "Session
-bootstrap prompt" section can be turned into a `claude://cowork/new` deep link (see
-modules/roles/launch.py + foundation/claude_link.py) — click it, and Claude Desktop opens a
-new Cowork session with that role's bootstrap prompt already in the composer and the project
-folder attached, ready to send.
+bootstrap prompt" section can be turned into a `claude-cli://open` deep link (see
+modules/roles/launch.py + foundation/claude_link.py) — click it, and Claude Code opens a local
+session in the project folder with that role's bootstrap prompt already in the input box,
+ready to send.
 """

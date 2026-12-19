@@ -9,7 +9,6 @@ config.enabled_modules and refuses to run with a clear message if "roles" isn't 
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from pathlib import Path
 
@@ -45,16 +44,8 @@ def _resolve_config_path(args: argparse.Namespace) -> Path:
 
 def _load_enabled_config(args: argparse.Namespace) -> dict:
     """Load config and refuse to proceed if the roles module isn't enabled here — same
-    enforcement pattern modules/roadmap/cli.py established.
-
-    Applies BACKHAUL_LOCAL_ROOT from this process's own environment if set — the one place in
-    this CLI that reads that env var (see BH_028). `foundation.config.load_config()` itself
-    deliberately doesn't anymore, so a bare call to it (e.g. every test's own synthetic config)
-    is unaffected by whatever happens to be exported in the ambient shell; only this real CLI
-    entry point is."""
-    cfg = _config.load_config(
-        _resolve_config_path(args), local_root=os.environ.get(_config.LOCAL_ROOT_ENV_VAR)
-    )
+    enforcement pattern modules/roadmap/cli.py established."""
+    cfg = _config.load_config(_resolve_config_path(args))
     if _MODULE_ID not in _config.get_enabled_modules(cfg):
         raise RolesCliError(
             f"module {_MODULE_ID!r} is not enabled in this config's enabled_modules — "
@@ -84,12 +75,10 @@ def _dashboard_path(roles_root: Path) -> Path:
     return roles_root.parent.parent / "BACKHAUL.md"
 
 
-def _project_root(roles_root: Path, host_root: str | None) -> str | Path:
+def _project_root(roles_root: Path) -> Path:
     # Same folder _dashboard_path resolves BACKHAUL.md's parent to — the project's true root,
-    # which is what a role's Launch link names as the folder it needs (see modules/roles/
-    # launch.py). When host_root is configured, that IS the real path to tell a human about —
-    # use it directly rather than the runtime-resolved path (which may be a sandbox mount).
-    return host_root if host_root is not None else roles_root.parent.parent
+    # which is where a role's Launch link opens its session (see modules/roles/launch.py).
+    return roles_root.parent.parent
 
 
 def _cmd_new(args: argparse.Namespace) -> int:
@@ -105,18 +94,15 @@ def _cmd_new(args: argparse.Namespace) -> int:
         authority=args.authority,
         reports_to=args.reports_to,
         status=args.status,
-        launch_target=args.launch_target,
     )
     _header.refresh_header(
         path, _index_path(roles_root),
         dashboard_path=_dashboard_path(roles_root), project_name=_config.get_project_name(cfg),
     )
-    host_root = _config.get_host_root(cfg)
     _index.build_index(
         roles_root, _index_path(roles_root),
         dashboard_path=_dashboard_path(roles_root), project_name=_config.get_project_name(cfg),
-        project_root=_project_root(roles_root, host_root), repo_url=_config.get_repo_url(cfg),
-        repo_ref=_config.get_repo_ref(cfg), host_root=host_root,
+        project_root=_project_root(roles_root),
     )
     print(f"OK: created {path.name}")
     return 0
@@ -126,14 +112,10 @@ def _cmd_index(args: argparse.Namespace) -> int:
     cfg = _load_enabled_config(args)
     roles_root = _roles_root(cfg)
     out = Path(args.output) if args.output else _index_path(roles_root)
-    host_root = _config.get_host_root(cfg)
     kwargs = {
         "dashboard_path": _dashboard_path(roles_root),
         "project_name": _config.get_project_name(cfg),
-        "project_root": _project_root(roles_root, host_root),
-        "repo_url": _config.get_repo_url(cfg),
-        "repo_ref": _config.get_repo_ref(cfg),
-        "host_root": host_root,
+        "project_root": _project_root(roles_root),
     }
     if args.title:
         kwargs["title"] = args.title
@@ -147,7 +129,7 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
     """Recompute every role's header and rebuild the roster.
 
     Same purpose as `bht refresh` / `bhw refresh` / `bhrm refresh`: fixes links generated
-    somewhere other than this machine (a different checkout path, or a dev sandbox) by
+    somewhere other than this machine (a different checkout path) by
     recomputing them against this machine's real, resolved paths.
     """
     cfg = _load_enabled_config(args)
@@ -170,12 +152,10 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
         )
         count += 1
 
-    host_root = _config.get_host_root(cfg)
     _index.build_index(
         roles_root, index_path,
         dashboard_path=dashboard_path, project_name=project_name,
-        project_root=_project_root(roles_root, host_root), repo_url=_config.get_repo_url(cfg),
-        repo_ref=_config.get_repo_ref(cfg), host_root=host_root,
+        project_root=_project_root(roles_root),
         launch_path=index_path.with_name("ROLES_LAUNCH.md"),
     )
     print(f"OK: refreshed {count} role(s), rebuilt the roster at {index_path}")
@@ -211,10 +191,6 @@ def main(argv: list[str] | None = None) -> int:
     p_new.add_argument("--authority", default=None, help="Free text - what this role can decide/block vs. propose.")
     p_new.add_argument("--reports-to", default=None, help="Another role's slug, if this one reports to it.")
     p_new.add_argument("--status", default="active", choices=["active", "retired"])
-    p_new.add_argument(
-        "--launch-target", default="cowork", choices=["cowork", "code"],
-        help="Which claude:// deep link the Launch column opens. Defaults to \"cowork\".",
-    )
     p_new.set_defaults(func=_cmd_new)
 
     p_index = sub.add_parser("index", help="Rebuild the roster (ROLES_INDEX.md).")

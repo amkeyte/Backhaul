@@ -6,7 +6,7 @@ title: BHT — Ticket Conventions
 summary: Ticket ID scheme, slug convention, and CLI cheatsheet.
 keywords: null
 status: draft
-updated: '2026-08-11'
+updated: '2026-12-19'
 ---
 
 <!-- bh-header:start -->
@@ -73,13 +73,6 @@ both and `bht` searches upward from the current directory for a project's own
 inside a project just works. Falls back to this checkout's own default config only if that search
 finds nothing (the case of running Backhaul directly against its own source, which lives at a
 different relative path — `config/config.local.json`, not `backhaul/config.local.json`).
-
-If `bht` might ever run somewhere other than the real machine (e.g. inside a role's Cowork
-sandbox — see `bhrole`'s meta page), set `host_root` in `config.local.json` so Edit/Folder links
-still point at the real path instead of wherever the CLI happens to be executing. That fixes
-links only — to make `bht` itself able to read/write real content from a sandbox, export
-`BACKHAUL_LOCAL_ROOT` (see the README's "BACKHAUL_LOCAL_ROOT" section) before running any
-command.
 
 ## Related pages
 

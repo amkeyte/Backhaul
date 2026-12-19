@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from backhaul.foundation import body_log, build_info, claude_link, client_registry, config, filesafety, frontmatter, handler_uri, header, host_paths, identity, markers, projects, rollup, slugify, templating
+from backhaul.foundation import body_log, build_info, claude_link, client_registry, config, filesafety, frontmatter, handler_uri, header, identity, markers, projects, rollup, slugify, templating
 
 
 def test_frontmatter_roundtrip(tmp_path: Path):
@@ -314,18 +314,15 @@ def test_load_config_valid(tmp_path: Path):
 
 
 def test_load_config_rejects_non_absolute_content_root(tmp_path: Path):
-    # A Windows-style path loaded on this (POSIX) machine isn't absolute here — pathlib
-    # treats it as one opaque relative segment, and every write this config drives would
-    # silently land relative to cwd instead of touching real content. Refuse to load rather
-    # than risk that — see foundation/config.py's load_config docstring/comment.
+    # A relative root would send every write to wherever the CLI was run from. Refuse to load.
     p = tmp_path / "config.local.json"
     p.write_text(
         json.dumps(
             {
                 "version": "0.1.0",
                 "content_roots": {
-                    "tickets": r"C:\_local\mcRepos\backhaul\tickets",
-                    "wiki": r"C:\_local\mcRepos\backhaul\wiki",
+                    "tickets": "backhaul/tickets",
+                    "wiki": "backhaul/wiki",
                 },
             }
         ),
@@ -343,7 +340,7 @@ def test_load_config_accepts_when_only_some_roots_are_relative_but_still_flags_t
                 "version": "0.1.0",
                 "content_roots": {
                     "tickets": str(tmp_path / "tickets"),  # absolute — fine
-                    "wiki": r"C:\_local\mcRepos\backhaul\wiki",  # not absolute here — flagged
+                    "wiki": "backhaul/wiki",  # relative — flagged
                 },
             }
         ),
@@ -353,104 +350,6 @@ def test_load_config_accepts_when_only_some_roots_are_relative_but_still_flags_t
         config.load_config(p)
     assert "wiki=" in str(excinfo.value)
     assert "tickets=" not in str(excinfo.value)
-
-
-# --- BACKHAUL_LOCAL_ROOT / _remap_content_roots ---------------------------------------------
-
-
-def test_remap_content_roots_rejoins_onto_local_root(tmp_path: Path):
-    content_roots = {
-        "tickets": r"C:\_local\mcRepos\backhaul\tickets",
-        "wiki": r"C:\_local\mcRepos\backhaul\wiki",
-        "roles": r"C:\_local\mcRepos\backhaul\roles",
-    }
-    local_root = str(tmp_path / "mcRepos")
-    remapped = config._remap_content_roots(content_roots, local_root)
-    assert remapped["tickets"] == str(Path(local_root, "backhaul", "tickets"))
-    assert remapped["wiki"] == str(Path(local_root, "backhaul", "wiki"))
-    assert remapped["roles"] == str(Path(local_root, "backhaul", "roles"))
-
-
-def test_remap_content_roots_leaves_value_outside_project_root_unchanged():
-    content_roots = {
-        "tickets": r"C:\_local\mcRepos\backhaul\tickets",
-        "wiki": r"D:\somewhere\else\wiki",
-    }
-    remapped = config._remap_content_roots(content_roots, r"/sandbox/mcRepos")
-    assert remapped["wiki"] == r"D:\somewhere\else\wiki"
-
-
-def test_load_config_applies_local_root_param_before_absolute_check(tmp_path: Path):
-    p = tmp_path / "config.local.json"
-    p.write_text(
-        json.dumps(
-            {
-                "version": "0.1.0",
-                "content_roots": {
-                    "tickets": r"C:\_local\mcRepos\backhaul\tickets",
-                    "wiki": r"C:\_local\mcRepos\backhaul\wiki",
-                },
-            }
-        ),
-        encoding="utf-8",
-    )
-    local_root = tmp_path / "mnt-mcrepos"
-    cfg = config.load_config(p, local_root=str(local_root))
-    assert cfg["content_roots"]["tickets"] == str(local_root / "backhaul" / "tickets")
-    assert cfg["content_roots"]["wiki"] == str(local_root / "backhaul" / "wiki")
-
-
-def test_load_config_ignores_env_var_without_explicit_param(tmp_path: Path, monkeypatch):
-    """BH_028 regression: load_config() must never read BACKHAUL_LOCAL_ROOT on its own — it did,
-    until this incident, which is exactly what let a shell that had exported it (a normal, docu-
-    mented workflow) silently redirect every test's own tmp_path config onto real, tracked repo
-    content the moment pytest ran in that same shell. Only an explicit local_root= argument (see
-    test_load_config_applies_local_root_param_before_absolute_check) triggers remapping now —
-    every CLI's own _load_config()/_load_enabled_config() helper is what reads the env var and
-    passes it through explicitly; a bare load_config(path) call, like every test's own config
-    fixture makes, is unaffected by whatever happens to be exported in the ambient shell."""
-    p = tmp_path / "config.local.json"
-    p.write_text(
-        json.dumps(
-            {
-                "version": "0.1.0",
-                "content_roots": {
-                    "tickets": r"C:\_local\mcRepos\backhaul\tickets",
-                    "wiki": r"C:\_local\mcRepos\backhaul\wiki",
-                },
-            }
-        ),
-        encoding="utf-8",
-    )
-    monkeypatch.setenv(config.LOCAL_ROOT_ENV_VAR, str(tmp_path / "mnt-mcrepos"))
-    # The env var is set but must be ignored: with no local_root to remap them, these
-    # Windows-style content_roots aren't absolute on this machine, so this correctly raises
-    # rather than silently loading (or silently remapping based on the ignored env var).
-    with pytest.raises(config.ConfigError, match="aren't absolute"):
-        config.load_config(p)
-
-
-def test_load_config_explicit_param_wins_regardless_of_env_var(tmp_path: Path, monkeypatch):
-    """The env var being set has no bearing at all now — only an explicit local_root=
-    argument (what each CLI's own _load_config() helper passes) triggers remapping."""
-    p = tmp_path / "config.local.json"
-    p.write_text(
-        json.dumps(
-            {
-                "version": "0.1.0",
-                "content_roots": {
-                    "tickets": r"C:\_local\mcRepos\backhaul\tickets",
-                    "wiki": r"C:\_local\mcRepos\backhaul\wiki",
-                },
-            }
-        ),
-        encoding="utf-8",
-    )
-    env_root = tmp_path / "from-env"
-    param_root = tmp_path / "from-param"
-    monkeypatch.setenv(config.LOCAL_ROOT_ENV_VAR, str(env_root))  # deliberately ignored
-    cfg = config.load_config(p, local_root=str(param_root))
-    assert cfg["content_roots"]["tickets"] == str(param_root / "backhaul" / "tickets")
 
 
 # --- find_config_upward / resolve_config_path (BH_019) --------------------------------------
@@ -589,27 +488,6 @@ def test_append_log_entry_uses_todays_date_by_default():
     assert f"- {date.today().isoformat()}: entry\n" in result
 
 
-def test_load_config_without_local_root_still_rejects_non_absolute(tmp_path: Path, monkeypatch):
-    """No local_root param and no env var set — behavior is unchanged from before this feature
-    existed (task #76's fail-loud check still applies)."""
-    monkeypatch.delenv(config.LOCAL_ROOT_ENV_VAR, raising=False)
-    p = tmp_path / "config.local.json"
-    p.write_text(
-        json.dumps(
-            {
-                "version": "0.1.0",
-                "content_roots": {
-                    "tickets": r"C:\_local\mcRepos\backhaul\tickets",
-                    "wiki": r"C:\_local\mcRepos\backhaul\wiki",
-                },
-            }
-        ),
-        encoding="utf-8",
-    )
-    with pytest.raises(config.ConfigError, match="aren't absolute on this machine"):
-        config.load_config(p)
-
-
 def test_load_config_rejects_schema_version_mismatch(tmp_path: Path):
     p = tmp_path / "config.local.json"
     p.write_text(
@@ -636,32 +514,6 @@ def test_get_project_name_falls_back_to_grandparent_folder_name(tmp_path: Path):
     assert config.get_project_name(cfg) == "SomeProject"
 
 
-def test_get_repo_url_uses_explicit_value():
-    cfg = {"repo_url": "https://github.com/amkeyte/Backhaul"}
-    assert config.get_repo_url(cfg) == "https://github.com/amkeyte/Backhaul"
-
-
-def test_get_repo_url_none_when_absent():
-    assert config.get_repo_url({}) is None
-
-
-def test_get_repo_ref_uses_explicit_value():
-    assert config.get_repo_ref({"repo_ref": "dev"}) == "dev"
-
-
-def test_get_repo_ref_none_when_absent():
-    assert config.get_repo_ref({}) is None
-
-
-def test_get_host_root_uses_explicit_value():
-    cfg = {"host_root": r"C:\_local\mcRepos"}
-    assert config.get_host_root(cfg) == r"C:\_local\mcRepos"
-
-
-def test_get_host_root_none_when_absent():
-    assert config.get_host_root({}) is None
-
-
 # --- get_build_ready (BH_007) ---------------------------------------------------------------
 
 
@@ -680,38 +532,6 @@ def test_get_build_ready_returns_not_ready():
 def test_get_build_ready_rejects_unknown_value():
     with pytest.raises(config.ConfigError):
         config.get_build_ready({"build_ready": "kinda"})
-
-
-# --- host_paths.to_host_path --------------------------------------------------------------
-
-
-def test_to_host_path_returns_unchanged_without_host_root():
-    path = "/sessions/sandbox/mnt/mcRepos/backhaul/tickets/T_1.md"
-    assert host_paths.to_host_path(path, runtime_root="/sessions/sandbox/mnt/mcRepos", host_root=None) == path
-
-
-def test_to_host_path_translates_nested_file():
-    path = "/sessions/sandbox/mnt/mcRepos/backhaul/roles/qa.md"
-    result = host_paths.to_host_path(
-        path, runtime_root="/sessions/sandbox/mnt/mcRepos", host_root=r"C:\_local\mcRepos"
-    )
-    assert result == r"C:\_local\mcRepos\backhaul\roles\qa.md"
-
-
-def test_to_host_path_uses_forward_slash_when_host_root_looks_posix():
-    path = "/sessions/sandbox/mnt/mcRepos/backhaul/roles/qa.md"
-    result = host_paths.to_host_path(
-        path, runtime_root="/sessions/sandbox/mnt/mcRepos", host_root="/real/mcRepos"
-    )
-    assert result == "/real/mcRepos/backhaul/roles/qa.md"
-
-
-def test_to_host_path_strips_trailing_separator_from_host_root():
-    path = "/sessions/sandbox/mnt/mcRepos/backhaul/roles/qa.md"
-    result = host_paths.to_host_path(
-        path, runtime_root="/sessions/sandbox/mnt/mcRepos", host_root="C:\\_local\\mcRepos\\"
-    )
-    assert result == r"C:\_local\mcRepos\backhaul\roles\qa.md"
 
 
 def test_get_enabled_modules_defaults_empty():
@@ -751,26 +571,6 @@ def test_decode_uri_rejects_wrong_scheme():
 
 
 # --- claude_link -------------------------------------------------------------------------
-
-
-def test_build_cowork_link_prompt_only():
-    link = claude_link.build_cowork_link("Hello there")
-    assert link == "claude://cowork/new?q=Hello%20there"
-
-
-def test_build_cowork_link_with_folder():
-    link = claude_link.build_cowork_link("Do the thing", folder=r"C:\_local\source\LunaFlow_A")
-    assert link == (
-        "claude://cowork/new?q=Do%20the%20thing"
-        "&folder=C%3A%5C_local%5Csource%5CLunaFlow_A"
-    )
-
-
-def test_build_cowork_link_encodes_newlines_and_special_chars():
-    link = claude_link.build_cowork_link("Line one\nLine two & \"quoted\"")
-    assert "%0A" in link
-    assert "\n" not in link
-    assert " " not in link.split("?q=", 1)[1]
 
 
 def test_build_code_link_prompt_only():
