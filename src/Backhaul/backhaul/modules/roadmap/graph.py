@@ -27,9 +27,11 @@ drop that could produce a frontier missing an entry).
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from backhaul.foundation import filesafety, header
 from backhaul.foundation import frontmatter as _frontmatter
@@ -505,7 +507,7 @@ def build_index(
     for uid in discover_uids(nodes_root):
         nodes = load_graph(nodes_root, uid)
         validate_graph(nodes)
-        html = render_html(nodes, title=f"{project_name} — {uid} Roadmap")
+        html = render_html(nodes, title=f"{project_name} — {uid} Roadmap", output_dir=output_dir)
         filesafety.safe_write(output_dir / html_graph_filename(uid), html, overwrite=True)
 
         # Required By (BH_011): same "unconditional, every run" discipline BH_008 already
@@ -665,6 +667,8 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
   svg {{ background: #1b1e24; border-radius: 8px; border: 1px solid #2a2e36; }}
   .node-label {{ font-size: 11px; fill: #f2f2f2; font-weight: 600; }}
   .node-slug {{ font-weight: 700; fill: #ffe066; }}
+  .node-link {{ cursor: pointer; }}
+  .node-link:hover text {{ text-decoration: underline; }}
   .node-sub {{ font-size: 9px; fill: #cfd3d8; }}
   .edge {{ stroke: #5a6270; stroke-width: 1.4; fill: none; marker-end: url(#arrow); }}
   .focus-banner {{ display: none; padding: 8px 14px; border-radius: 6px; font-size: 13px; margin-bottom: 16px; }}
@@ -724,7 +728,83 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
 """
 
 
-def render_html(nodes: dict[str, Node], *, title: str = "Roadmap Graph") -> str:
+_TOOLTIP_SUMMARY_MAX = 300
+_TOOLTIP_LOG_MAX = 220
+_TOOLTIP_NAMES_MAX = 6
+
+
+def _plain(markdown: str) -> str:
+    """One line of readable text from a markdown fragment, for a tooltip that renders none of it."""
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", markdown)
+    return " ".join(text.replace("**", "").replace("`", "").split())
+
+
+def _clip(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit(" ", 1)[0].rstrip(" ,;:.") + "…"
+
+
+def _node_notes(node: Node) -> tuple[str, str]:
+    """(summary, latest dated log entry) read from the node file's body, either may be empty. The
+    summary is the first prose paragraph; generated blocks and comments are ignored."""
+    body = _frontmatter.parse(node.path).body.replace("\r\n", "\n")
+    body = re.sub(r"<!-- ([\w-]+):start -->.*?<!-- \1:end -->", "", body, flags=re.DOTALL)
+    body = re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL)
+
+    summary = ""
+    for block in re.split(r"\n\s*\n", body):
+        block = block.strip()
+        if block and not block.startswith(("#", "- ")) and _plain(block) != node.title:
+            summary = _plain(block)
+            break
+
+    entries = re.findall(r"^- (\d{4}-\d{2}-\d{2}): *(.+)$", body, flags=re.MULTILINE)
+    latest = ""
+    if entries:
+        date, text = max(entries, key=lambda entry: entry[0])  # first in the file on a tie
+        latest = f"{date}: {_clip(_plain(text), _TOOLTIP_LOG_MAX)}"
+    return _clip(summary, _TOOLTIP_SUMMARY_MAX), latest
+
+
+def _names(nodes: dict[str, Node], ids: list[str]) -> str:
+    shown = [nodes[nid].slug or nid for nid in ids[:_TOOLTIP_NAMES_MAX]]
+    more = len(ids) - len(shown)
+    return ", ".join(shown) + (f" (+{more} more)" if more > 0 else "")
+
+
+def _status_words(node: Node, actionable: bool) -> str:
+    if node.status == "superseded":
+        return "Superseded"
+    if node.kind == "convergence":
+        return "Convergence, reached" if node.status == "reached" else "Convergence, in progress"
+    if node.status == "resolved":
+        return "Resolved"
+    return "Open, ready to work" if actionable else "Open, blocked"
+
+
+def _tooltip(nodes: dict[str, Node], nid: str, actionable: bool) -> str:
+    """The hover text: what the box itself doesn't show."""
+    node = nodes[nid]
+    summary, latest = _node_notes(node)
+
+    facts: list[str] = []
+    waiting = [dep for dep in node.depends_on if nodes[dep].status not in SATISFIED_STATUSES]
+    if waiting:
+        facts.append(f"Waiting on: {_names(nodes, waiting)}")
+    unlocks = dependents(nodes, nid)
+    if unlocks:
+        facts.append(f"Unlocks: {_names(nodes, unlocks)}")
+    if node.frontmatter.ticket:
+        facts.append(f"Ticket: {node.frontmatter.ticket}")
+
+    parts = [_status_words(node, actionable), summary, f"Latest, {latest}" if latest else "", "\n".join(facts)]
+    return "\n\n".join(part for part in parts if part)
+
+
+def render_html(
+    nodes: dict[str, Node], *, title: str = "Roadmap Graph", output_dir: str | Path | None = None
+) -> str:
     """Render one graph as a standalone, self-contained HTML/SVG document — a real, data-driven
     successor to the hand-laid-out mockup
     (intake/roadmap-nodes/design/Mockups/sample-visualization.html). No external assets, no
@@ -734,7 +814,12 @@ def render_html(nodes: dict[str, Node], *, title: str = "Roadmap Graph") -> str:
     a second parser) plus this module's own _depth() for layout, mirroring how render() already
     reuses both. Layout and color are both pure functions of the graph's own data — same graph,
     byte-identical output, no wall-clock timestamps or unsorted-dict-order dependence.
+
+    Each box's ID line links to the node's own file, relative to output_dir (where this page will
+    be saved; the node files' own directory when not given).
     """
+    if output_dir is None:
+        output_dir = next(iter(nodes.values())).path.parent if nodes else Path(".")
     payload = export_json(nodes)
     positions, canvas_width, canvas_height = _html_layout(nodes)
 
@@ -749,15 +834,17 @@ def render_html(nodes: dict[str, Node], *, title: str = "Roadmap Graph") -> str:
         slug = _xml_escape(node.slug)
         slug_tspan = f' <tspan class="node-slug">{slug}</tspan>' if slug else ""
         name = _xml_escape(node.title)
-        status_tag = _xml_escape(f"{node.kind} · {node.status}")
-        tooltip_slug = f" · {slug}" if slug else ""
+        href = _xml_escape(quote(_relpath(node.path, output_dir)))
+        tooltip = _xml_escape(_tooltip(nodes, nid, entry["actionable"]))
         node_svg.append(
             f'<g class="node-group" data-id="{node.id}">'
             f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="6" '
             f'fill="{fill}" stroke="{stroke}" stroke-width="2"{dash_attr}/>'
+            f'<a href="{href}" target="_blank" class="node-link">'
             f'<text x="{x + 10:g}" y="{y + 18:g}" class="node-label">{label}{slug_tspan}</text>'
+            f"</a>"
             f'<text x="{x + 10:g}" y="{y + 32:g}" class="node-sub">{name}</text>'
-            f"<title>{label}{tooltip_slug} — {status_tag}. {name}</title>"
+            f"<title>{tooltip}</title>"
             f"</g>"
         )
 

@@ -229,6 +229,8 @@ def _cmd_render_html(args: argparse.Namespace) -> int:
     cfg = _load_enabled_config(args)
     nodes = _load_graph_for_uid(cfg, args.uid)
     kwargs = {"title": args.title} if args.title else {}
+    if args.output:
+        kwargs["output_dir"] = Path(args.output).resolve().parent
     text = _graph.render_html(nodes, **kwargs)
     if args.output:
         Path(args.output).write_text(text, encoding="utf-8", newline="\n")

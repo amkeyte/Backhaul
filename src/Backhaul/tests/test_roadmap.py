@@ -953,8 +953,28 @@ def test_render_html_shows_slug_bold_after_id_label(tmp_path: Path):
     html = _graph.render_html(nodes)
     assert '<text x="' in html
     assert 'class="node-label">RM_TST_001 <tspan class="node-slug">betty</tspan></text>' in html
-    # Also surfaced in the hover tooltip, not just the visible label.
-    assert "RM_TST_001 · betty —" in html
+    # The label links to the node's own file.
+    assert '<a href="RM_TST_001_betty.md" target="_blank" class="node-link">' in html
+
+
+def test_render_html_tooltip_shows_what_the_box_does_not(tmp_path: Path):
+    root = tmp_path / "roadmap"
+    _write_node(root, "RM_TST", 1, title="First", slug="ada")
+    _write_node(root, "RM_TST", 2, title="Second", slug="bea", depends_on=["RM_TST_001"])
+    path = root / "RM_TST_002_bea.md"
+    path.write_text(
+        path.read_text(encoding="utf-8")
+        + "\n**Why** this [page](x.md) matters.\n\n- 2026-01-02: PM: newest.\n- 2026-01-01: opened.\n",
+        encoding="utf-8",
+    )
+
+    html = _graph.render_html(_graph.load_graph(root, "RM_TST"), output_dir=tmp_path)
+    tooltip = html.split('data-id="RM_TST_002"')[1].split("<title>")[1].split("</title>")[0]
+    assert tooltip.startswith("Open, blocked")
+    assert "Why this page matters." in tooltip
+    assert "Latest, 2026-01-02: PM: newest." in tooltip
+    assert "Waiting on: ada" in tooltip
+    assert 'href="roadmap/RM_TST_002_bea.md"' in html
 
 
 def test_render_html_omits_slug_tspan_when_node_has_none(tmp_path: Path):
