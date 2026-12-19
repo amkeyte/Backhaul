@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from backhaul.foundation import clients as _clients
 from backhaul.foundation import frontmatter as _frontmatter
 from backhaul.foundation import header, markers
 
@@ -27,6 +28,7 @@ def refresh_header(
     *,
     dashboard_path: str | Path | None = None,
     project_name: str = "Backhaul",
+    clients: dict[str, _clients.Client] | None = None,
 ) -> None:
     """Insert/refresh the normalized Backhaul header in a single role page: project name,
     Dashboard link, Roles Index link — see foundation/header.py. `index_path` defaults to
@@ -39,11 +41,17 @@ def refresh_header(
     index_rel = _relpath(index_path, path.parent) if index_path is not None else "ROLES_INDEX.md"
     dashboard_rel = _relpath(dashboard_path, path.parent) if dashboard_path is not None else "BACKHAUL.md"
 
+    crumb = ""
+    client = (clients or {}).get(str(doc.frontmatter.get("client") or ""))
+    if client is not None and index_path is not None:
+        crumb = _clients.crumb(client, Path(index_path).parent, path.parent)
+
     block = header.render_header(
         project_name=project_name,
         dashboard_rel=dashboard_rel,
         indexer_label="Roles Index",
         indexer_rel=index_rel,
+        client=crumb,
     )
     doc.body = markers.refresh_block(doc.body, header.MARKER_NAME, block)
     _frontmatter.write(doc)

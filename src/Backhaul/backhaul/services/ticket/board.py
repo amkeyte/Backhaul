@@ -8,8 +8,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from backhaul.foundation import clients as _clients
 from backhaul.foundation import (
     filesafety,
+    filterpage,
     frontmatter as _frontmatter,
     handler_uri,
     header,
@@ -94,7 +96,8 @@ def render_board(
     sections: list[str] = []
     if dashboard_path is not None:
         dashboard_rel = _relpath(dashboard_path, board_dir)
-        block = header.render_header(project_name=project_name, dashboard_rel=dashboard_rel)
+        filter_link = f"[Filter view]({_clients.BOARD_PAGE})" if (board_dir / _clients.BOARD_PAGE).exists() else ""
+        block = header.render_header(project_name=project_name, dashboard_rel=dashboard_rel, extra=filter_link)
         sections += [f"<!-- {header.MARKER_NAME}:start -->", block, f"<!-- {header.MARKER_NAME}:end -->", ""]
     sections += ["# Work Board", ""]
     for status in OPEN_STATES:
@@ -127,12 +130,87 @@ def build_board(
     filesafety.safe_write(output_path, content, overwrite=True)
 
 
+def render_board_page(
+    tickets_root: str | Path,
+    page_dir: str | Path,
+    *,
+    names: dict[str, str],
+    dashboard_path: str | Path | None = None,
+    project_name: str = "Backhaul",
+) -> str:
+    """The board as a filterable page: the same open tickets as BOARD.md, in one table."""
+    page_dir = Path(page_dir)
+    items = rollup.collect(rollup.CollectSpec(
+        root=Path(tickets_root), glob="*.md", filter_fn=lambda fm: fm.get("status") in OPEN_STATES,
+    ))
+    items = sorted(items, key=lambda i: (list(OPEN_STATES).index(i["status"]), i["_path"].name))
+
+    rows, uids, priorities = [], set(names), set()
+    for item in items:
+        path = item["_path"]
+        uid = str(item.get("uid") or "")
+        status = str(item.get("status"))
+        priority = str(item.get("priority") or "normal")
+        uids.add(uid)
+        priorities.add(priority)
+        rows.append(filterpage.Row(
+            facets={"client": uid, "status": status, "priority": priority},
+            cells=[
+                filterpage.Link(str(item.get("id") or path.stem), _relpath(path, page_dir)),
+                names.get(uid, uid),
+                status,
+                priority,
+                str(item.get("title") or ""),
+                str(item.get("context") or ""),
+                filterpage.Link("Edit", handler_uri.build_uri(_EDIT_SCHEME, path)),
+            ],
+        ))
+
+    nav = []
+    if dashboard_path is not None:
+        nav.append(filterpage.Link("Dashboard", _relpath(dashboard_path, page_dir)))
+    nav.append(filterpage.Link("Markdown board", "BOARD.md"))
+    if (page_dir / _clients.ROADMAP_PAGE).exists():
+        nav.append(filterpage.Link("Roadmap", _clients.ROADMAP_PAGE))
+
+    every = [("", "All")]
+    return filterpage.render(
+        project_name=project_name,
+        title="Work Board",
+        nav=nav,
+        filters=[
+            filterpage.Filter("client", "Client", every + [(u, names.get(u, u)) for u in sorted(uids) if u]),
+            filterpage.Filter("status", "Status", every + [(s, s) for s in OPEN_STATES]),
+            filterpage.Filter("priority", "Priority", every + [(p, p) for p in sorted(priorities)]),
+        ],
+        columns=["Ticket", "Client", "Status", "Pri", "Title", "Context", "Edit"],
+        rows=rows,
+    )
+
+
+def build_board_page(
+    tickets_root: str | Path,
+    output_path: str | Path,
+    *,
+    clients: dict[str, _clients.Client] | None = None,
+    dashboard_path: str | Path | None = None,
+    project_name: str = "Backhaul",
+) -> None:
+    """Write BOARD.html to output_path, regenerated wholesale like BOARD.md."""
+    output_path = Path(output_path)
+    filterpage.write(output_path, render_board_page(
+        tickets_root, output_path.parent, names=_clients.client_names(clients, tickets_root),
+        dashboard_path=dashboard_path, project_name=project_name,
+    ))
+
+
 def refresh_board_link(
     ticket_path: str | Path,
     board_path: str | Path | None = None,
     folder_path: str | Path | None = None,
     dashboard_path: str | Path | None = None,
     project_name: str = "Backhaul",
+    clients: dict[str, _clients.Client] | None = None,
 ) -> None:
     """Insert/refresh the normalized Backhaul header in a single ticket file: project name,
     Dashboard link, Board link, Folder link — see foundation/header.py.
@@ -153,12 +231,21 @@ def refresh_board_link(
     folder = Path(folder_path) if folder_path is not None else path.parent
     folder_uri = handler_uri.build_uri(_FOLDER_SCHEME, folder)
 
+    # A configured client's ticket points at its dashboard, and at the board filtered to it.
+    crumb = ""
+    client = (clients or {}).get(str(doc.frontmatter.get("uid") or ""))
+    if client is not None and board_path is not None:
+        data_root = Path(board_path).parent
+        crumb = _clients.crumb(client, data_root, path.parent)
+        board_rel = _clients.filtered(data_root / _clients.BOARD_PAGE, client.uid, path.parent)
+
     block = header.render_header(
         project_name=project_name,
         dashboard_rel=dashboard_rel,
         indexer_label="Board",
         indexer_rel=board_rel,
         extra=f"[Folder]({folder_uri})",
+        client=crumb,
     )
     doc.body = markers.refresh_block(doc.body, header.MARKER_NAME, block)
     _frontmatter.write(doc)

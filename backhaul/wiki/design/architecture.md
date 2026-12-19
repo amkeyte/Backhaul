@@ -11,7 +11,7 @@ updated: '2026-08-11'
 ---
 
 <!-- bh-header:start -->
-**Backhaul** — [Dashboard](../../../BACKHAUL.md) · [Wiki Index](../../WIKI_INDEX.md) · design
+**Backhaul** — [Dashboard](../../../BACKHAUL.md) · [Wiki Index](../../WIKI_INDEX.md) · [design](_index.md)
 <!-- bh-header:end -->
 
 # Architecture — foundation, services, modules

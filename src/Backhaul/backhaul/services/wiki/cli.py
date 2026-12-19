@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from backhaul.foundation import build_info as _build_info
+from backhaul.foundation import clients as _clients
 from backhaul.foundation import config as _config
 from backhaul.foundation import frontmatter as _frontmatter
 from backhaul.foundation import projects as _projects
@@ -44,10 +45,10 @@ def _index_path(wiki_root: Path) -> Path:
     return wiki_root.parent / "WIKI_INDEX.md"
 
 
-def _dashboard_path(wiki_root: Path) -> Path:
-    # wiki_root.parent is the "backhaul/" data folder; the dashboard sits one level above
-    # that, at the project's true root — mirrors services/ticket/cli.py's _dashboard_path.
-    return wiki_root.parent.parent / "BACKHAUL.md"
+def _dashboard_path(cfg: dict, wiki_root: Path) -> Path:
+    # wiki_root.parent is the "backhaul/" data folder; the front page is BACKHAUL.md above it
+    # unless the config's home_page says otherwise.
+    return _config.resolve_home_page(cfg, wiki_root.parent)
 
 
 def _cmd_new(args: argparse.Namespace) -> int:
@@ -64,12 +65,17 @@ def _cmd_new(args: argparse.Namespace) -> int:
     )
 
     index_path = _index_path(wiki_root)
-    dashboard_path = _dashboard_path(wiki_root)
+    dashboard_path = _dashboard_path(cfg, wiki_root)
     project_name = _config.get_project_name(cfg)
-    _index.refresh_header(path, index_path, dashboard_path=dashboard_path, project_name=project_name)
+    _index.refresh_header(
+        path, index_path,
+        dashboard_path=dashboard_path, project_name=project_name,
+        clients=_clients.get_clients(cfg),
+    )
     _index.build_tree(
         wiki_root, index_path,
         dashboard_path=dashboard_path, project_name=project_name,
+        clients=_clients.get_clients(cfg),
     )
     print(f"OK: created {path.relative_to(wiki_root)}")
     return 0
@@ -80,7 +86,7 @@ def _cmd_index(args: argparse.Namespace) -> int:
     wiki_root = _wiki_root(cfg)
     out = Path(args.output) if args.output else _index_path(wiki_root)
     kwargs: dict = {
-        "dashboard_path": _dashboard_path(wiki_root),
+        "dashboard_path": _dashboard_path(cfg, wiki_root),
         "project_name": _config.get_project_name(cfg),
     }
     if args.title:
@@ -89,7 +95,7 @@ def _cmd_index(args: argparse.Namespace) -> int:
         # A scoped or redirected listing is one flat page; the folder indexes are not touched.
         _index.build_index(wiki_root, out, category_prefix=args.category, **kwargs)
     else:
-        _index.build_tree(wiki_root, out, **kwargs)
+        _index.build_tree(wiki_root, out, clients=_clients.get_clients(cfg), **kwargs)
     print(f"OK: wrote index to {out}")
     return 0
 
@@ -104,7 +110,7 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
     cfg = _config.load_config(_resolve_config_path(args))
     wiki_root = _wiki_root(cfg)
     index_path = _index_path(wiki_root)
-    dashboard_path = _dashboard_path(wiki_root)
+    dashboard_path = _dashboard_path(cfg, wiki_root)
     project_name = _config.get_project_name(cfg)
 
     count = 0
@@ -118,12 +124,14 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
         _index.refresh_header(
             page_path, index_path,
             dashboard_path=dashboard_path, project_name=project_name,
+            clients=_clients.get_clients(cfg),
         )
         count += 1
 
     _index.build_tree(
         wiki_root, index_path,
         dashboard_path=dashboard_path, project_name=project_name,
+        clients=_clients.get_clients(cfg),
     )
     print(f"OK: refreshed {count} page(s), rebuilt the index at {index_path}")
     return 0
@@ -147,18 +155,20 @@ def _cmd_seed_meta(args: argparse.Namespace) -> int:
         return 1
 
     index_path = _index_path(wiki_root)
-    dashboard_path = _dashboard_path(wiki_root)
+    dashboard_path = _dashboard_path(cfg, wiki_root)
     project_name = _config.get_project_name(cfg)
     for slug in result["created"]:
         page_path = (wiki_root / args.category / f"{slug}.md") if args.category else (wiki_root / f"{slug}.md")
         _index.refresh_header(
             page_path, index_path,
             dashboard_path=dashboard_path, project_name=project_name,
+            clients=_clients.get_clients(cfg),
         )
     if result["created"]:
         _index.build_tree(
             wiki_root, index_path,
             dashboard_path=dashboard_path, project_name=project_name,
+            clients=_clients.get_clients(cfg),
         )
 
     if result["created"]:

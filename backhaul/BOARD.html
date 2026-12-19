@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Backhaul: Work Board</title>
+<style>
+:root { color-scheme: light dark; }
+body { font: 14px/1.45 system-ui, sans-serif; margin: 1.5rem; }
+nav { margin-bottom: 1rem; }
+h1 { margin: 0 0 1rem; font-size: 1.4rem; }
+.filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-bottom: 1rem; }
+select, input { font: inherit; padding: .2rem .35rem; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #8886; padding: .3rem .5rem; text-align: left; vertical-align: top; }
+th { position: sticky; top: 0; background: Canvas; }
+</style>
+</head>
+<body>
+<nav><b>Backhaul</b> — <a href="../BACKHAUL.md">Dashboard</a> · <a href="BOARD.md">Markdown board</a> · <a href="ROADMAP.html">Roadmap</a></nav>
+<h1>Work Board</h1>
+<div class="filters">
+<label>Client <select data-key="client" data-default=""><option value="" selected>All</option><option value="BAC">Backhaul</option><option value="BH">BH</option></select></label>
+<label>Status <select data-key="status" data-default=""><option value="" selected>All</option><option value="open">open</option><option value="in-progress">in-progress</option><option value="blocked">blocked</option></select></label>
+<label>Priority <select data-key="priority" data-default=""><option value="" selected>All</option><option value="normal">normal</option></select></label>
+<input id="q" type="search" placeholder="Search" aria-label="Search">
+<span id="count"></span>
+</div>
+<table>
+<thead><tr><th>Ticket</th><th>Client</th><th>Status</th><th>Pri</th><th>Title</th><th>Context</th><th>Edit</th></tr></thead>
+<tbody>
+<tr data-client="BH" data-status="open" data-priority="normal"><td><a href="tickets/BH_025_dead-stub-modules-version-check-py-refs.md">BH_025</a></td><td>BH</td><td>open</td><td>normal</td><td>Dead stub modules: version_check.py, refs.py</td><td>Both fully NotImplementedError, 0% coverage, nothing calls them. Implement or remove -- open question.</td><td><a href="editmd:///C:/_local/source/Backhaul/backhaul/tickets/BH_025_dead-stub-modules-version-check-py-refs.md">Edit</a></td></tr>
+<tr data-client="BH" data-status="open" data-priority="normal"><td><a href="tickets/BH_032_roles-templates.md">BH_032</a></td><td>BH</td><td>open</td><td>normal</td><td>Roles templates not packaged</td><td>Non-editable installs lack role.md.tmpl, so bhrole new fails. Add it to package-data.</td><td><a href="editmd:///C:/_local/source/Backhaul/backhaul/tickets/BH_032_roles-templates.md">Edit</a></td></tr>
+</tbody>
+</table>
+<script>
+const selects = [...document.querySelectorAll('select[data-key]')];
+const search = document.getElementById('q');
+const rows = [...document.querySelectorAll('tbody tr')];
+const count = document.getElementById('count');
+function apply() {
+  const q = search.value.trim().toLowerCase();
+  let shown = 0;
+  for (const row of rows) {
+    const ok = selects.every(s => !s.value || (row.getAttribute('data-' + s.dataset.key) || '').split(' ').includes(s.value))
+      && (!q || row.textContent.toLowerCase().includes(q));
+    row.hidden = !ok;
+    if (ok) shown++;
+  }
+  count.textContent = shown + ' of ' + rows.length;
+}
+function read() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  for (const s of selects) {
+    const value = params.has(s.dataset.key) ? params.get(s.dataset.key) : s.dataset.default;
+    if (![...s.options].some(o => o.value === value)) s.add(new Option(value, value));
+    s.value = value;
+  }
+  search.value = params.get('q') || '';
+  apply();
+}
+function save() {
+  const params = new URLSearchParams();
+  for (const s of selects) if (s.value !== s.dataset.default) params.set(s.dataset.key, s.value);
+  if (search.value) params.set('q', search.value);
+  const hash = params.toString();
+  apply();
+  try { history.replaceState(null, '', hash ? '#' + hash : location.pathname); } catch (e) {}
+}
+for (const s of selects) s.addEventListener('change', save);
+search.addEventListener('input', save);
+window.addEventListener('hashchange', read);
+read();
+</script>
+</body>
+</html>

@@ -10,7 +10,7 @@ updated: '2026-12-19'
 ---
 
 <!-- bh-header:start -->
-**Backhaul** — [Dashboard](../../../BACKHAUL.md) · [Wiki Index](../../WIKI_INDEX.md) · meta
+**Backhaul** — [Dashboard](../../../BACKHAUL.md) · [Wiki Index](../../WIKI_INDEX.md) · [meta](_index.md)
 <!-- bh-header:end -->
 
 # BHW — Wiki Conventions
@@ -57,6 +57,9 @@ The wiki is browsed as a tree, so nobody has to read one long list:
 
 A folder's **landing page** is a hand-written page named after it (`satchel/satchel.md`, or
 `_satchel.md`). Its summary also describes the folder in the list above it.
+
+In page headers each category folder links to its index. A page in a client's wiki folder
+trails back through that client's dashboard instead (see [backhaul.md](backhaul.md)).
 
 ## Cross-references: use real relative links, not double brackets
 

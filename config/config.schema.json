@@ -34,6 +34,18 @@
       "description": "Per-client UID -> project folder path (e.g. \"UW\": \"C:\\\\Projects\\\\University of Washington\"), used by the ticket header's Folder link (opened via the openfolder: protocol handler). A client UID with no entry here falls back to content_roots.tickets's parent directory.",
       "additionalProperties": { "type": "string" }
     },
+    "clients": {
+      "type": "object",
+      "description": "Optional. UID -> {name, wiki}: each listed client gets its own dashboard under clients/<UID>/, which opens the board and roadmap filter pages on it, and its pages link there in their headers. wiki names the wiki folder that belongs to it. Omit for none of this.",
+      "additionalProperties": {
+        "type": "object",
+        "properties": { "name": { "type": "string" }, "wiki": { "type": "string" } }
+      }
+    },
+    "home_page": {
+      "type": "string",
+      "description": "Optional. Path of the front page, relative to the project root (the folder above the data folder). When set, `backhaul dashboard` rewrites only the page's header and marked section, so the owner can write on it. Unset means BACKHAUL.md in the project root, regenerated wholesale."
+    },
     "build_ready": {
       "type": "string",
       "enum": ["ready", "notReady"],

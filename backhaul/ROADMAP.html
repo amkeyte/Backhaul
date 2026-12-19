@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Backhaul: Roadmap</title>
+<style>
+:root { color-scheme: light dark; }
+body { font: 14px/1.45 system-ui, sans-serif; margin: 1.5rem; }
+nav { margin-bottom: 1rem; }
+h1 { margin: 0 0 1rem; font-size: 1.4rem; }
+.filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-bottom: 1rem; }
+select, input { font: inherit; padding: .2rem .35rem; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #8886; padding: .3rem .5rem; text-align: left; vertical-align: top; }
+th { position: sticky; top: 0; background: Canvas; }
+</style>
+</head>
+<body>
+<nav><b>Backhaul</b> — <a href="../BACKHAUL.md">Dashboard</a> · <a href="ROADMAP_INDEX.md">Markdown index</a> · <a href="BOARD.html">Work Board</a></nav>
+<h1>Roadmap</h1>
+<div class="filters">
+<label>Client <select data-key="client" data-default=""><option value="" selected>All</option></select></label>
+<label>Show <select data-key="state" data-default="unfinished"><option value="unfinished" selected>Unfinished</option><option value="actionable">Actionable now</option><option value="blocked">Blocked</option><option value="finished">Finished</option><option value="">Everything</option></select></label>
+<input id="q" type="search" placeholder="Search" aria-label="Search">
+<span id="count"></span>
+</div>
+<table>
+<thead><tr><th>Node</th><th>Client</th><th>State</th><th>Status</th><th>Title</th><th>Owner</th><th>Waiting on</th><th>Graph</th><th>Edit</th></tr></thead>
+<tbody>
+</tbody>
+</table>
+<script>
+const selects = [...document.querySelectorAll('select[data-key]')];
+const search = document.getElementById('q');
+const rows = [...document.querySelectorAll('tbody tr')];
+const count = document.getElementById('count');
+function apply() {
+  const q = search.value.trim().toLowerCase();
+  let shown = 0;
+  for (const row of rows) {
+    const ok = selects.every(s => !s.value || (row.getAttribute('data-' + s.dataset.key) || '').split(' ').includes(s.value))
+      && (!q || row.textContent.toLowerCase().includes(q));
+    row.hidden = !ok;
+    if (ok) shown++;
+  }
+  count.textContent = shown + ' of ' + rows.length;
+}
+function read() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  for (const s of selects) {
+    const value = params.has(s.dataset.key) ? params.get(s.dataset.key) : s.dataset.default;
+    if (![...s.options].some(o => o.value === value)) s.add(new Option(value, value));
+    s.value = value;
+  }
+  search.value = params.get('q') || '';
+  apply();
+}
+function save() {
+  const params = new URLSearchParams();
+  for (const s of selects) if (s.value !== s.dataset.default) params.set(s.dataset.key, s.value);
+  if (search.value) params.set('q', search.value);
+  const hash = params.toString();
+  apply();
+  try { history.replaceState(null, '', hash ? '#' + hash : location.pathname); } catch (e) {}
+}
+for (const s of selects) s.addEventListener('change', save);
+search.addEventListener('input', save);
+window.addEventListener('hashchange', read);
+read();
+</script>
+</body>
+</html>

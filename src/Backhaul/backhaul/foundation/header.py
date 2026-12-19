@@ -26,6 +26,7 @@ def render_header(
     indexer_label: str | None = None,
     indexer_rel: str | None = None,
     extra: str = "",
+    client: str = "",
 ) -> str:
     """Render the header line. `indexer_label` is the content type's own indexer name
     ("Board", "Wiki Index", "Roadmap Index"); `extra` is appended after it (already
@@ -36,11 +37,15 @@ def render_header(
     and its own indexer); an indexer page itself (BOARD.md/WIKI_INDEX.md/ROADMAP_INDEX.md)
     passes only `dashboard_rel` (pointing back at the dashboard, but not at itself); the
     dashboard (BACKHAUL.md) passes neither, since it's already the top of the tree — just the
-    bolded project name. Segments are joined with " · " in Dashboard, indexer, extra order.
+    bolded project name. `client` is the already-formatted link to a client's dashboard, for
+    pages that belong to one. Segments are joined with " · " in Dashboard, client, indexer,
+    extra order.
     """
     segments: list[str] = []
     if dashboard_rel is not None:
         segments.append(f"[Dashboard]({dashboard_rel})")
+    if client:
+        segments.append(client)
     if indexer_rel is not None:
         segments.append(f"[{indexer_label}]({indexer_rel})")
     if extra:

@@ -11,7 +11,7 @@ updated: '2026-12-19'
 ---
 
 <!-- bh-header:start -->
-**Backhaul** — [Dashboard](../../../BACKHAUL.md) · [Wiki Index](../../WIKI_INDEX.md) · overview
+**Backhaul** — [Dashboard](../../../BACKHAUL.md) · [Wiki Index](../../WIKI_INDEX.md) · [overview](_index.md)
 <!-- bh-header:end -->
 
 # Backhaul — Glossary

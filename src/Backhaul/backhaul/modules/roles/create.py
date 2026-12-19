@@ -32,6 +32,7 @@ def create_role(
     purpose: str | None = None,
     authority: str | None = None,
     reports_to: str | None = None,
+    client: str | None = None,
     status: str = "active",
     today: date | None = None,
 ) -> Path:
@@ -56,6 +57,7 @@ def create_role(
         purpose=purpose,
         authority=authority,
         reports_to=reports_to,
+        client=client,
         status=status,
         updated=role_date,
     )

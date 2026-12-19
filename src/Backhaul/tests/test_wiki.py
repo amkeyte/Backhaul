@@ -279,7 +279,7 @@ def test_refresh_header_nested_category(tmp_path: Path):
     index.refresh_header(path, index_path)
     content = path.read_text(encoding="utf-8")
     assert "[Dashboard](BACKHAUL.md)" in content
-    assert "[Wiki Index](../../../WIKI_INDEX.md) · reference / conventions" in content
+    assert "[Wiki Index](../../../WIKI_INDEX.md) · [reference](../_index.md) / [conventions](_index.md)" in content
 
 
 def test_refresh_header_is_idempotent(tmp_path: Path):
@@ -292,7 +292,7 @@ def test_refresh_header_is_idempotent(tmp_path: Path):
     index.refresh_header(path, index_path)
     twice = path.read_text(encoding="utf-8")
     assert once == twice
-    assert "[Wiki Index](../../WIKI_INDEX.md) · meta" in once
+    assert "[Wiki Index](../../WIKI_INDEX.md) · [meta](_index.md)" in once
 
 
 def test_refresh_header_no_category_omits_trail(tmp_path: Path):

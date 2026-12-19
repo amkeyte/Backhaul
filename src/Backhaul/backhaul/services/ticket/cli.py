@@ -14,6 +14,7 @@ from pathlib import Path
 
 from backhaul.foundation import body_log as _body_log
 from backhaul.foundation import build_info as _build_info
+from backhaul.foundation import clients as _clients
 from backhaul.foundation import config as _config
 from backhaul.foundation import frontmatter as _frontmatter
 from backhaul.foundation import projects as _projects
@@ -59,11 +60,21 @@ def _board_path(tickets_root: Path) -> Path:
     return tickets_root.parent / "BOARD.md"
 
 
-def _dashboard_path(tickets_root: Path) -> Path:
-    # tickets_root.parent is the "backhaul/" data folder; the dashboard sits one level above
-    # that, at the project's true root — same convention backhaul/cli.py's own dashboard
-    # command uses.
-    return tickets_root.parent.parent / "BACKHAUL.md"
+def _dashboard_path(cfg: dict, tickets_root: Path) -> Path:
+    # tickets_root.parent is the "backhaul/" data folder; the front page is BACKHAUL.md above it
+    # unless the config's home_page says otherwise.
+    return _config.resolve_home_page(cfg, tickets_root.parent)
+
+
+def _build_boards(cfg: dict, tickets_root: Path) -> None:
+    """The board, as markdown and as the filterable page."""
+    kwargs = {"dashboard_path": _dashboard_path(cfg, tickets_root), "project_name": _config.get_project_name(cfg)}
+    board_path = _board_path(tickets_root)
+    # The page first: the markdown board links to it once it exists.
+    _board.build_board_page(
+        tickets_root, board_path.with_name(_clients.BOARD_PAGE), clients=_clients.get_clients(cfg), **kwargs
+    )
+    _board.build_board(tickets_root, board_path, **kwargs)
 
 
 def _cmd_open(args: argparse.Namespace) -> int:
@@ -82,18 +93,16 @@ def _cmd_open(args: argparse.Namespace) -> int:
 
     uid = _frontmatter.parse(path).frontmatter["uid"]
     folder = _registry.resolve_client_folder(cfg, uid, tickets_root)
-    dashboard_path = _dashboard_path(tickets_root)
+    dashboard_path = _dashboard_path(cfg, tickets_root)
     project_name = _config.get_project_name(cfg)
 
     board_path = _board_path(tickets_root)
     _board.refresh_board_link(
         path, board_path, folder_path=folder,
         dashboard_path=dashboard_path, project_name=project_name,
+        clients=_clients.get_clients(cfg),
     )
-    _board.build_board(
-        tickets_root, board_path,
-        dashboard_path=dashboard_path, project_name=project_name,
-    )
+    _build_boards(cfg, tickets_root)
 
     if len(args.title) > _TITLE_GUIDELINE:
         print(
@@ -151,10 +160,7 @@ def _cmd_close(args: argparse.Namespace) -> int:
     doc.frontmatter["closed"] = date.today().isoformat()
     _frontmatter.write(doc)
 
-    _board.build_board(
-        tickets_root, _board_path(tickets_root),
-        dashboard_path=_dashboard_path(tickets_root), project_name=_config.get_project_name(cfg),
-    )
+    _build_boards(cfg, tickets_root)
     print(f"OK: closed {path.name}")
     return 0
 
@@ -185,10 +191,7 @@ def _cmd_status(args: argparse.Namespace) -> int:
         doc.frontmatter["closed"] = None
     _frontmatter.write(doc)
 
-    _board.build_board(
-        tickets_root, _board_path(tickets_root),
-        dashboard_path=_dashboard_path(tickets_root), project_name=_config.get_project_name(cfg),
-    )
+    _build_boards(cfg, tickets_root)
     print(f"OK: set {path.name} to status {args.value!r}")
     return 0
 
@@ -229,10 +232,13 @@ def _cmd_board(args: argparse.Namespace) -> int:
     cfg = _config.load_config(_resolve_config_path(args))
     tickets_root = _tickets_root(cfg)
     out = Path(args.output) if args.output else _board_path(tickets_root)
-    _board.build_board(
-        tickets_root, out,
-        dashboard_path=_dashboard_path(tickets_root), project_name=_config.get_project_name(cfg),
-    )
+    if args.output:
+        _board.build_board(
+            tickets_root, out,
+            dashboard_path=_dashboard_path(cfg, tickets_root), project_name=_config.get_project_name(cfg),
+        )
+    else:
+        _build_boards(cfg, tickets_root)
     print(f"OK: wrote board to {out}")
     return 0
 
@@ -247,7 +253,7 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
     cfg = _config.load_config(_resolve_config_path(args))
     tickets_root = _tickets_root(cfg)
     board_path = _board_path(tickets_root)
-    dashboard_path = _dashboard_path(tickets_root)
+    dashboard_path = _dashboard_path(cfg, tickets_root)
     project_name = _config.get_project_name(cfg)
     registry_name = _registry_path(tickets_root).name
 
@@ -266,13 +272,11 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
         _board.refresh_board_link(
             ticket_path, board_path, folder_path=folder,
             dashboard_path=dashboard_path, project_name=project_name,
+            clients=_clients.get_clients(cfg),
         )
         count += 1
 
-    _board.build_board(
-        tickets_root, board_path,
-        dashboard_path=dashboard_path, project_name=project_name,
-    )
+    _build_boards(cfg, tickets_root)
     print(f"OK: refreshed {count} ticket(s), rebuilt the board at {board_path}")
     return 0
 

@@ -11,7 +11,7 @@ updated: '2026-12-19'
 ---
 
 <!-- bh-header:start -->
-**Backhaul** — [Dashboard](../../../BACKHAUL.md) · [Wiki Index](../../WIKI_INDEX.md) · meta
+**Backhaul** — [Dashboard](../../../BACKHAUL.md) · [Wiki Index](../../WIKI_INDEX.md) · [meta](_index.md)
 <!-- bh-header:end -->
 
 # BHRole — Agent Role Conventions
@@ -87,14 +87,15 @@ longer name.
 
 ## Frontmatter fields
 
-`slug`, `title` (required); `persona`, `purpose`, `authority`, `reports_to`, `status`
+`slug`, `title` (required); `client` (the UID a role belongs to, omit for a shared role),
+`persona`, `purpose`, `authority`, `reports_to`, `status`
 (`active`/`retired`), `updated`. Only `active`
 roles count toward the dashboard's `Team` line.
 
 ## CLI cheatsheet
 
 ```
-bhrole new --title "..." [--slug slug] [--persona name] [--purpose "..."] [--authority "..."] [--reports-to slug] [--status active|retired]
+bhrole new --title "..." [--slug slug] [--persona name] [--purpose "..."] [--authority "..."] [--reports-to slug] [--client UID] [--status active|retired]
 bhrole index [--output PATH] [--title "..."]   # rebuild ROLES_INDEX.md
 bhrole refresh                                  # recompute headers + rebuild the roster
 bhrole projects

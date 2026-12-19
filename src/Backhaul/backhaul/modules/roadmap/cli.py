@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 from backhaul.foundation import build_info as _build_info
+from backhaul.foundation import clients as _clients
 from backhaul.foundation import config as _config
 from backhaul.foundation import frontmatter as _frontmatter
 from backhaul.foundation import projects as _projects
@@ -98,10 +99,10 @@ def _index_path(nodes_root: Path) -> Path:
     return nodes_root.parent / "ROADMAP_INDEX.md"
 
 
-def _dashboard_path(nodes_root: Path) -> Path:
-    # nodes_root.parent is the "backhaul/" data folder; the dashboard sits one level above
-    # that, at the project's true root — mirrors services/ticket/cli.py's _dashboard_path.
-    return nodes_root.parent.parent / "BACKHAUL.md"
+def _dashboard_path(cfg: dict, nodes_root: Path) -> Path:
+    # nodes_root.parent is the "backhaul/" data folder; the front page is BACKHAUL.md above it
+    # unless the config's home_page says otherwise.
+    return _config.resolve_home_page(cfg, nodes_root.parent)
 
 
 def _cmd_new(args: argparse.Namespace) -> int:
@@ -123,7 +124,8 @@ def _cmd_new(args: argparse.Namespace) -> int:
     )
     _header.refresh_header(
         path, _index_path(nodes_root),
-        dashboard_path=_dashboard_path(nodes_root), project_name=_config.get_project_name(cfg),
+        dashboard_path=_dashboard_path(cfg, nodes_root), project_name=_config.get_project_name(cfg),
+        clients=_clients.get_clients(cfg),
     )
     print(f"OK: created {path.name}")
     return 0
@@ -254,7 +256,7 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
     cfg = _load_enabled_config(args)
     nodes_root = _nodes_root(cfg)
     index_path = _index_path(nodes_root)
-    dashboard_path = _dashboard_path(nodes_root)
+    dashboard_path = _dashboard_path(cfg, nodes_root)
     project_name = _config.get_project_name(cfg)
 
     count = 0
@@ -268,10 +270,16 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
         _header.refresh_header(
             node_path, index_path,
             dashboard_path=dashboard_path, project_name=project_name,
+            clients=_clients.get_clients(cfg),
         )
         count += 1
 
     try:
+        _graph.build_filter_page(
+            nodes_root, index_path.with_name(_clients.ROADMAP_PAGE),
+            names=_clients.client_names(_clients.get_clients(cfg), cfg["content_roots"]["tickets"]),
+            dashboard_path=dashboard_path, project_name=project_name,
+        )
         _graph.build_index(nodes_root, index_path, dashboard_path=dashboard_path, project_name=project_name)
     except _graph.GraphError as e:
         raise RoadmapCliError(str(e)) from e
@@ -284,12 +292,18 @@ def _cmd_index(args: argparse.Namespace) -> int:
     nodes_root = _nodes_root(cfg)
     out = Path(args.output) if args.output else _index_path(nodes_root)
     kwargs = {
-        "dashboard_path": _dashboard_path(nodes_root),
+        "dashboard_path": _dashboard_path(cfg, nodes_root),
         "project_name": _config.get_project_name(cfg),
     }
     if args.title:
         kwargs["title"] = args.title
     try:
+        if not args.output:
+            _graph.build_filter_page(
+                nodes_root, out.with_name(_clients.ROADMAP_PAGE),
+                names=_clients.client_names(_clients.get_clients(cfg), cfg["content_roots"]["tickets"]),
+                dashboard_path=_dashboard_path(cfg, nodes_root), project_name=_config.get_project_name(cfg),
+            )
         _graph.build_index(nodes_root, out, **kwargs)
     except _graph.GraphError as e:
         raise RoadmapCliError(str(e)) from e

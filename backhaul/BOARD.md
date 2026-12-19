@@ -1,5 +1,5 @@
 <!-- bh-header:start -->
-**Backhaul** — [Dashboard](../BACKHAUL.md)
+**Backhaul** — [Dashboard](../BACKHAUL.md) · [Filter view](BOARD.html)
 <!-- bh-header:end -->
 
 # Work Board
@@ -13,9 +13,7 @@
 
 ## in-progress
 
-| Ticket | Client | Pri | Title | Context | Edit |
-|---|---|---|---|---|---|
-| [BH_033](tickets/BH_033_subsections.md) | BH | normal | Client dashboards and nested wiki | Design agreed, not built. Nested wiki indexes, then client dashboards, then a new home page. | [Edit](editmd:///C:/_local/source/Backhaul/backhaul/tickets/BH_033_subsections.md) |
+_No tickets in this state._
 
 ## blocked
 

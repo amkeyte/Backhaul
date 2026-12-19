@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 from backhaul.foundation import build_info as _build_info
+from backhaul.foundation import clients as _clients
 from backhaul.foundation import config as _config
 from backhaul.foundation import lint as _lint
 from backhaul.foundation import projects as _projects
@@ -51,9 +52,8 @@ def _cmd_dashboard(args: argparse.Namespace) -> int:
         output_path = Path(args.output)
     else:
         # tickets_root.parent and wiki_root.parent are expected to be the same "backhaul/"
-        # data folder (both content roots configured as siblings under it); the dashboard
-        # sits one level further up, at that folder's parent — the project's true root.
-        output_path = tickets_root.parent.parent / "BACKHAUL.md"
+        # data folder (both content roots configured as siblings under it).
+        output_path = _config.resolve_home_page(cfg, tickets_root.parent)
 
     # Roadmap and Roles are both optional — only wire either into the dashboard when this
     # project has both configured a content root for it *and* enabled the module. A project
@@ -86,6 +86,8 @@ def _cmd_dashboard(args: argparse.Namespace) -> int:
         roles_index_path=roles_index_path,
         project_name=_config.get_project_name(cfg),
         build_ready=_config.get_build_ready(cfg),
+        clients=_clients.get_clients(cfg),
+        keep_text=not args.output and _config.get_home_page(cfg) is not None,
     )
     print(f"OK: wrote dashboard to {output_path}")
     return 0
@@ -108,8 +110,13 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
 
     board_path = tickets_root.parent / "BOARD.md"
     index_path = wiki_root.parent / "WIKI_INDEX.md"
-    output_path = tickets_root.parent.parent / "BACKHAUL.md"
+    output_path = _config.resolve_home_page(cfg, tickets_root.parent)
 
+    # The filter page first: the markdown board links to it once it exists.
+    _ticket_board.build_board_page(
+        tickets_root, board_path.with_name(_clients.BOARD_PAGE), clients=_clients.get_clients(cfg),
+        dashboard_path=output_path, project_name=project_name,
+    )
     _ticket_board.build_board(
         tickets_root, board_path,
         dashboard_path=output_path, project_name=project_name,
@@ -117,6 +124,7 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
     _wiki_index.build_tree(
         wiki_root, index_path,
         dashboard_path=output_path, project_name=project_name,
+        clients=_clients.get_clients(cfg),
     )
 
     enabled_modules = _config.get_enabled_modules(cfg)
@@ -128,6 +136,11 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
         roadmap_root = Path(content_roots["roadmap"])
         roadmap_index_path = roadmap_root.parent / "ROADMAP_INDEX.md"
         try:
+            _roadmap_graph.build_filter_page(
+                roadmap_root, roadmap_index_path.with_name(_clients.ROADMAP_PAGE),
+                names=_clients.client_names(_clients.get_clients(cfg), tickets_root),
+                dashboard_path=output_path, project_name=project_name,
+            )
             _roadmap_graph.build_index(
                 roadmap_root, roadmap_index_path,
                 dashboard_path=output_path, project_name=project_name,
@@ -146,6 +159,15 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
             dashboard_path=output_path, project_name=project_name,
             project_root=roles_root.parent.parent,
             launch_path=roles_index_path.with_name("ROLES_LAUNCH.md"),
+        )
+
+    clients = _clients.get_clients(cfg)
+    if clients:
+        # Before lint: page headers link to these.
+        _dashboard.build_client_pages(
+            tickets_root=tickets_root, wiki_root=wiki_root, data_root=board_path.parent,
+            dashboard_path=output_path, clients=clients, roadmap_root=roadmap_root,
+            roles_root=roles_root, project_name=project_name,
         )
 
     try:
@@ -172,6 +194,8 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
         roles_index_path=roles_index_path,
         project_name=project_name,
         build_ready=_config.get_build_ready(cfg),
+        clients=clients,
+        keep_text=_config.get_home_page(cfg) is not None,
     )
     print(f"OK: refreshed board, wiki index, roadmap/roles (if enabled), lint, and dashboard at {output_path}")
     return 0

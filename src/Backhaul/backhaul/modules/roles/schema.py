@@ -28,6 +28,7 @@ class RoleFrontmatter:
     purpose: str | None = None
     authority: str | None = None
     reports_to: str | None = None
+    client: str | None = None
     status: str = "active"
     updated: str | None = None
 
@@ -59,6 +60,7 @@ def validate(frontmatter: dict[str, Any]) -> RoleFrontmatter:
         purpose=frontmatter.get("purpose") or None,
         authority=frontmatter.get("authority") or None,
         reports_to=frontmatter.get("reports_to") or None,
+        client=frontmatter.get("client") or None,
         status=status,
         updated=frontmatter.get("updated"),
     )

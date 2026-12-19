@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 from backhaul.foundation import build_info as _build_info
+from backhaul.foundation import clients as _clients
 from backhaul.foundation import config as _config
 from backhaul.foundation import frontmatter as _frontmatter
 from backhaul.foundation import projects as _projects
@@ -69,10 +70,10 @@ def _index_path(roles_root: Path) -> Path:
     return roles_root.parent / "ROLES_INDEX.md"
 
 
-def _dashboard_path(roles_root: Path) -> Path:
-    # roles_root.parent is the "backhaul/" data folder; the dashboard sits one level above
-    # that, at the project's true root — mirrors modules/roadmap/cli.py's _dashboard_path.
-    return roles_root.parent.parent / "BACKHAUL.md"
+def _dashboard_path(cfg: dict, roles_root: Path) -> Path:
+    # roles_root.parent is the "backhaul/" data folder; the front page is BACKHAUL.md above it
+    # unless the config's home_page says otherwise.
+    return _config.resolve_home_page(cfg, roles_root.parent)
 
 
 def _project_root(roles_root: Path) -> Path:
@@ -93,15 +94,17 @@ def _cmd_new(args: argparse.Namespace) -> int:
         purpose=args.purpose,
         authority=args.authority,
         reports_to=args.reports_to,
+        client=args.client,
         status=args.status,
     )
     _header.refresh_header(
         path, _index_path(roles_root),
-        dashboard_path=_dashboard_path(roles_root), project_name=_config.get_project_name(cfg),
+        dashboard_path=_dashboard_path(cfg, roles_root), project_name=_config.get_project_name(cfg),
+        clients=_clients.get_clients(cfg),
     )
     _index.build_index(
         roles_root, _index_path(roles_root),
-        dashboard_path=_dashboard_path(roles_root), project_name=_config.get_project_name(cfg),
+        dashboard_path=_dashboard_path(cfg, roles_root), project_name=_config.get_project_name(cfg),
         project_root=_project_root(roles_root),
     )
     print(f"OK: created {path.name}")
@@ -113,7 +116,7 @@ def _cmd_index(args: argparse.Namespace) -> int:
     roles_root = _roles_root(cfg)
     out = Path(args.output) if args.output else _index_path(roles_root)
     kwargs = {
-        "dashboard_path": _dashboard_path(roles_root),
+        "dashboard_path": _dashboard_path(cfg, roles_root),
         "project_name": _config.get_project_name(cfg),
         "project_root": _project_root(roles_root),
     }
@@ -135,7 +138,7 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
     cfg = _load_enabled_config(args)
     roles_root = _roles_root(cfg)
     index_path = _index_path(roles_root)
-    dashboard_path = _dashboard_path(roles_root)
+    dashboard_path = _dashboard_path(cfg, roles_root)
     project_name = _config.get_project_name(cfg)
 
     count = 0
@@ -149,6 +152,7 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
         _header.refresh_header(
             role_path, index_path,
             dashboard_path=dashboard_path, project_name=project_name,
+            clients=_clients.get_clients(cfg),
         )
         count += 1
 
@@ -190,6 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     p_new.add_argument("--purpose", default=None, help="One-liner shown in the roster.")
     p_new.add_argument("--authority", default=None, help="Free text - what this role can decide/block vs. propose.")
     p_new.add_argument("--reports-to", default=None, help="Another role's slug, if this one reports to it.")
+    p_new.add_argument("--client", default=None, help="UID of the client this role belongs to. Omit for a shared role.")
     p_new.add_argument("--status", default="active", choices=["active", "retired"])
     p_new.set_defaults(func=_cmd_new)
 

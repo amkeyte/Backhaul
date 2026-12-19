@@ -94,7 +94,7 @@ def test_refresh_recomputes_headers(tmp_path: Path):
 
     content = page_path.read_text(encoding="utf-8")
     assert "stale/path.md" not in content
-    assert "[Wiki Index](../../WIKI_INDEX.md) · meta" in content
+    assert "[Wiki Index](../../WIKI_INDEX.md) · [meta](_index.md)" in content
 
 
 def test_index_category_flag_scopes_output(tmp_path: Path):

@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from backhaul.foundation import clients as _clients
 from backhaul.foundation import frontmatter as _frontmatter
 from backhaul.foundation import header, markers
 
@@ -34,6 +35,7 @@ def refresh_header(
     *,
     dashboard_path: str | Path | None = None,
     project_name: str = "Backhaul",
+    clients: dict[str, _clients.Client] | None = None,
 ) -> None:
     """Insert/refresh the normalized Backhaul header in a single roadmap node file: project
     name, Dashboard link, Roadmap Index link, the node's own UID graph as plain-text trail —
@@ -47,12 +49,20 @@ def refresh_header(
     index_rel = _relpath(index_path, path.parent) if index_path is not None else "ROADMAP_INDEX.md"
     dashboard_rel = _relpath(dashboard_path, path.parent) if dashboard_path is not None else "BACKHAUL.md"
 
+    crumb = ""
+    client = (clients or {}).get(uid.removeprefix("RM_"))
+    if client is not None and index_path is not None:
+        data_root = Path(index_path).parent
+        crumb = _clients.crumb(client, data_root, path.parent)
+        index_rel = _clients.filtered(data_root / _clients.ROADMAP_PAGE, client.uid, path.parent)
+
     block = header.render_header(
         project_name=project_name,
         dashboard_rel=dashboard_rel,
         indexer_label="Roadmap Index",
         indexer_rel=index_rel,
         extra=uid,
+        client=crumb,
     )
     doc.body = markers.refresh_block(doc.body, header.MARKER_NAME, block)
     _frontmatter.write(doc)

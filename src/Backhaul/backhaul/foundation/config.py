@@ -190,6 +190,24 @@ def resolve_config_path(
 BUILD_READY_VALUES = ("ready", "notReady")
 
 
+def get_home_page(config: dict[str, Any]) -> str | None:
+    """Return `home_page`, or None if unset. Setting it moves the front page there and makes
+    `backhaul dashboard` keep the owner's own text on it (see dashboard.py). Raises ConfigError
+    on anything but a non-empty string."""
+    value = config.get("home_page")
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise ConfigError('config "home_page" must be a non-empty path')
+    return value
+
+
+def resolve_home_page(config: dict[str, Any], data_root: str | Path) -> Path:
+    """Where the front page lives: `home_page` (relative to the project root, the folder above
+    data_root), else BACKHAUL.md in the project root."""
+    return Path(data_root).parent / (get_home_page(config) or "BACKHAUL.md")
+
+
 def get_build_ready(config: dict[str, Any]) -> str | None:
     """Return this project's manually-set build-ready marker ("ready"/"notReady"), or None if
     unset — the default, meaning `backhaul dashboard` shows no marker line at all. Raises

@@ -10,7 +10,7 @@ updated: '2026-12-19'
 ---
 
 <!-- bh-header:start -->
-**Backhaul** — [Dashboard](../../../BACKHAUL.md) · [Wiki Index](../../WIKI_INDEX.md) · overview
+**Backhaul** — [Dashboard](../../../BACKHAUL.md) · [Wiki Index](../../WIKI_INDEX.md) · [overview](_index.md)
 <!-- bh-header:end -->
 
 # Backhaul
@@ -114,6 +114,50 @@ mcRepos/
 its own `_index.md` holding its subfolders and only its own pages, and `WIKI_ALL.md` keeps every
 page in one list for searching. A page named after its folder is shown as the folder's landing
 page.
+
+## Filter pages
+
+`BOARD.html` and `ROADMAP.html` sit beside the markdown board and roadmap index, for a person
+to browse. The board filters by client, status and priority, the roadmap by client and state
+(unfinished, actionable, blocked, finished), and both have a search box. They open straight in a
+browser with no server and need no `clients` entry. `bht`, `bhrm` and `backhaul
+dashboard`/`refresh` regenerate them with the markdown. The selection is kept in the address
+(`BOARD.html#client=DSS`), so a link can open a page already filtered. Agent sessions keep
+reading the markdown.
+
+## Client dashboards
+
+A project whose tickets fall into clients can give each one its own pages. List them in its
+`config.local.json`:
+
+```json
+"clients": {
+  "DSS": { "name": "DSStalker", "wiki": "dsstalker" },
+  "MOD": { "name": "Shared" }
+}
+```
+
+`backhaul dashboard`/`refresh` then writes `backhaul/clients/<UID>/DASHBOARD.md`, leading to that
+client's tickets and roadmap (the filter pages above, opened on that client; its roadmap is graph
+`RM_<UID>`), wiki folder and team, and adds a Clients table to `BACKHAUL.md`. A role belongs to a client when its frontmatter says
+`client: <UID>` (`bhrole new --client`); a role naming none is shared and shows on every
+dashboard. Page headers become a trail back through the client: run `backhaul dashboard` first,
+then each service's own `refresh` to update existing files. With no `clients` entry, none of this
+happens.
+
+## Home page
+
+The front page is `BACKHAUL.md` in the project root, regenerated wholesale. To write on it
+yourself, set `home_page` in `config.local.json`, a path relative to the project root:
+
+```json
+"home_page": "backhaul/BACKHAUL.md"
+```
+
+`backhaul dashboard`/`refresh` then rewrites only the page's header and the section between the
+`bh-home` markers (the client table and the links). Everything else on the page is yours. Page
+headers link to it, so after setting or moving it run `backhaul dashboard`, then each service's
+`refresh`. The old page is left where it was.
 
 ## Roadmap module (BHRM)
 
