@@ -4,12 +4,13 @@ Only synthetic fixtures under tmp_path are used here, never real content, per
 migration/PYTHON_PROJECT_SETUP.md's fixtures note.
 """
 
+import json
 from pathlib import Path
 
 import pytest
 
-from backhaul.foundation import frontmatter
-from backhaul.services.wiki import create, defaults, index
+from backhaul.foundation import frontmatter, lint
+from backhaul.services.wiki import cli, create, defaults, index
 from backhaul.services.wiki.schema import WikiValidationError, validate
 
 # --- schema ----------------------------------------------------------------------------
@@ -303,3 +304,86 @@ def test_refresh_header_no_category_omits_trail(tmp_path: Path):
     content = path.read_text(encoding="utf-8")
     assert "[Wiki Index](../WIKI_INDEX.md)" in content
     assert "[Wiki Index](../WIKI_INDEX.md) ·" not in content
+
+
+# --- build_tree (nested indexes) -------------------------------------------------------
+
+
+def _tree(tmp_path: Path) -> tuple[Path, Path]:
+    wiki_root = tmp_path / "backhaul" / "wiki"
+    create.create_page(wiki_root=wiki_root, category="mod", title="Mod", summary="Front page.")
+    create.create_page(wiki_root=wiki_root, category="mod", title="Rules")
+    create.create_page(wiki_root=wiki_root, category="mod/design", title="Deep Page")
+    index_path = tmp_path / "backhaul" / "WIKI_INDEX.md"
+    index.build_tree(wiki_root, index_path, dashboard_path=tmp_path / "BACKHAUL.md", project_name="P")
+    return wiki_root, index_path
+
+
+def test_build_tree_top_page_lists_folders_not_pages(tmp_path: Path):
+    wiki_root, index_path = _tree(tmp_path)
+    top = index_path.read_text(encoding="utf-8")
+    assert "| [mod](wiki/mod/_index.md) | 3 | Front page. |" in top
+    assert "Deep Page" not in top
+    assert "[All pages in one list](WIKI_ALL.md)" in top
+    everything = index_path.with_name("WIKI_ALL.md").read_text(encoding="utf-8")
+    assert "Deep Page" in everything and "Rules" in everything
+
+
+def test_build_tree_folder_page_holds_direct_pages_and_links_up(tmp_path: Path):
+    wiki_root, _ = _tree(tmp_path)
+    mod = (wiki_root / "mod" / "_index.md").read_text(encoding="utf-8")
+    assert "Start here: [Mod](mod.md)" in mod
+    assert mod.count("](mod.md)") == 1  # the landing page is not repeated in the table
+    assert "[Rules](rules.md)" in mod
+    assert "Deep Page" not in mod
+    assert "| [design](design/_index.md) | 1 |  |" in mod
+
+    design = (wiki_root / "mod" / "design" / "_index.md").read_text(encoding="utf-8")
+    assert "[Dashboard](../../../../BACKHAUL.md) · [Wiki Index](../../../WIKI_INDEX.md) · [mod](../_index.md) / design" in design
+    assert "[Deep Page](deep-page.md)" in design
+
+
+def test_build_tree_removes_stale_generated_index_but_keeps_hand_written(tmp_path: Path):
+    wiki_root, index_path = _tree(tmp_path)
+    hand = wiki_root / "mod" / "_index.md"
+    hand.write_text("my own page\n", encoding="utf-8")
+    (wiki_root / "mod" / "design" / "deep-page.md").unlink()
+
+    index.build_tree(wiki_root, index_path)
+
+    assert not (wiki_root / "mod" / "design" / "_index.md").exists()
+    assert hand.read_text(encoding="utf-8") == "my own page\n"
+
+
+def test_generated_folder_indexes_do_not_hide_orphans_or_get_seeded(tmp_path: Path):
+    wiki_root, _ = _tree(tmp_path)
+    orphans = {f.path.name for f in lint.find_orphaned({"wiki": wiki_root})}
+    assert "rules.md" in orphans
+    assert "_index.md" not in orphans
+
+    result = defaults.seed_meta_wiki(tmp_path / "other", wiki_root, category="mod")
+    assert "_index" not in result["created"]
+
+
+def test_cli_index_builds_folder_pages_and_category_stays_flat(tmp_path: Path):
+    wiki_root, index_path = _tree(tmp_path)
+    cfg_path = tmp_path / "config.local.json"
+    cfg_path.write_text(
+        json.dumps(
+            {
+                "version": "0.1.0",
+                "content_roots": {
+                    "tickets": str(tmp_path / "backhaul" / "tickets"),
+                    "wiki": str(wiki_root),
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (wiki_root / "mod" / "_index.md").unlink()
+    assert cli.main(["--config", str(cfg_path), "index"]) == 0
+    assert (wiki_root / "mod" / "_index.md").exists()
+
+    scoped = tmp_path / "scoped.md"
+    assert cli.main(["--config", str(cfg_path), "index", "--category", "mod", "--output", str(scoped)]) == 0
+    assert "## mod/design" in scoped.read_text(encoding="utf-8")

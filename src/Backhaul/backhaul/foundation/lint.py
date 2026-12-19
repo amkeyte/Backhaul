@@ -22,6 +22,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from . import config as _config
+from . import markers as _markers
 
 #: `[text](target)` or `[text](target "title")` — the two markdown link forms this repo's
 #: content actually uses. Doesn't match reference-style `[text][ref]` links; none of this
@@ -97,7 +98,9 @@ def _all_md_files(roots: dict[str, Path]) -> list[Path]:
     files: list[Path] = []
     for root in roots.values():
         if root.is_dir():
-            files.extend(root.rglob("*.md"))
+            # Generated folder indexes are left out: they link every page, which would hide
+            # every orphan.
+            files.extend(p for p in root.rglob("*.md") if not _markers.is_generated_folder_index(p))
     return sorted(set(files))
 
 

@@ -8,6 +8,11 @@ on repeat runs.
 from __future__ import annotations
 
 import re
+from pathlib import Path
+
+#: First line of a generated wiki folder index (services/wiki/index.py's build_tree). Lives here
+#: so lint can recognize those files without depending on a service.
+FOLDER_INDEX_MARKER = "<!-- wiki-folder-index"
 
 
 def _pattern(marker: str) -> re.Pattern[str]:
@@ -32,3 +37,12 @@ def refresh_block(text: str, marker: str, new_content: str) -> str:
     if text and not text.endswith("\n"):
         text += "\n"
     return text + block + "\n"
+
+
+def is_generated_folder_index(path: str | Path) -> bool:
+    """True for a file the wiki generated as a folder index, which is safe to rewrite or delete."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return fh.readline().startswith(FOLDER_INDEX_MARKER)
+    except OSError:
+        return False

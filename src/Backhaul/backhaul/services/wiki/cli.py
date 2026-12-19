@@ -67,7 +67,7 @@ def _cmd_new(args: argparse.Namespace) -> int:
     dashboard_path = _dashboard_path(wiki_root)
     project_name = _config.get_project_name(cfg)
     _index.refresh_header(path, index_path, dashboard_path=dashboard_path, project_name=project_name)
-    _index.build_index(
+    _index.build_tree(
         wiki_root, index_path,
         dashboard_path=dashboard_path, project_name=project_name,
     )
@@ -83,11 +83,13 @@ def _cmd_index(args: argparse.Namespace) -> int:
         "dashboard_path": _dashboard_path(wiki_root),
         "project_name": _config.get_project_name(cfg),
     }
-    if args.category:
-        kwargs["category_prefix"] = args.category
     if args.title:
         kwargs["title"] = args.title
-    _index.build_index(wiki_root, out, **kwargs)
+    if args.category or args.output:
+        # A scoped or redirected listing is one flat page; the folder indexes are not touched.
+        _index.build_index(wiki_root, out, category_prefix=args.category, **kwargs)
+    else:
+        _index.build_tree(wiki_root, out, **kwargs)
     print(f"OK: wrote index to {out}")
     return 0
 
@@ -119,7 +121,7 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
         )
         count += 1
 
-    _index.build_index(
+    _index.build_tree(
         wiki_root, index_path,
         dashboard_path=dashboard_path, project_name=project_name,
     )
@@ -154,7 +156,7 @@ def _cmd_seed_meta(args: argparse.Namespace) -> int:
             dashboard_path=dashboard_path, project_name=project_name,
         )
     if result["created"]:
-        _index.build_index(
+        _index.build_tree(
             wiki_root, index_path,
             dashboard_path=dashboard_path, project_name=project_name,
         )
@@ -198,8 +200,8 @@ def main(argv: list[str] | None = None) -> int:
     p_new.add_argument("--status", default="draft", choices=["draft", "verified", "published"])
     p_new.set_defaults(func=_cmd_new)
 
-    p_index = sub.add_parser("index", help="Rebuild the wiki index.")
-    p_index.add_argument("--output", default=None, help="Defaults to <wiki_root's parent>/WIKI_INDEX.md.")
+    p_index = sub.add_parser("index", help="Rebuild the wiki indexes.")
+    p_index.add_argument("--output", default=None, help="Write one flat list to this path instead of the default nested indexes.")
     p_index.add_argument("--category", default=None, help='Scope to one category and its subcategories, e.g. "frontiermode" (for a subproject landing page). Defaults to all pages.')
     p_index.add_argument("--title", default=None, help='Override the top heading, e.g. "# FrontierMode Wiki". Defaults to "# Wiki Index".')
     p_index.set_defaults(func=_cmd_index)

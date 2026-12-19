@@ -108,6 +108,13 @@ mcRepos/
 `backhaul/` folder linking to the board and wiki index, with live open-ticket/page counts.
 `backhaul projects` lists registered projects, same as `bht projects`/`bhw projects`.
 
+## Wiki indexes
+
+`bhw` writes the wiki as a tree: `WIKI_INDEX.md` lists the top-level folders, every folder gets
+its own `_index.md` holding its subfolders and only its own pages, and `WIKI_ALL.md` keeps every
+page in one list for searching. A page named after its folder is shown as the folder's landing
+page.
+
 ## Roadmap module (BHRM)
 
 `modules/roadmap` — a dependency-graph roadmap, ported from a LunaFlow_A prototype

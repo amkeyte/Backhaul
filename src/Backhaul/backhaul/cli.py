@@ -114,7 +114,7 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
         tickets_root, board_path,
         dashboard_path=output_path, project_name=project_name,
     )
-    _wiki_index.build_index(
+    _wiki_index.build_tree(
         wiki_root, index_path,
         dashboard_path=output_path, project_name=project_name,
     )

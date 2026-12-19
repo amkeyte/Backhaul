@@ -56,7 +56,9 @@ def test_new_and_index(tmp_path: Path):
 
     index_path = tmp_path / "content" / "WIKI_INDEX.md"
     assert index_path.exists()
-    assert "Wiki Style Guide" in index_path.read_text(encoding="utf-8")
+    assert "wiki/reference/_index.md" in index_path.read_text(encoding="utf-8")
+    assert "Wiki Style Guide" in (page_path.parent / "_index.md").read_text(encoding="utf-8")
+    assert "Wiki Style Guide" in index_path.with_name("WIKI_ALL.md").read_text(encoding="utf-8")
 
     doc = frontmatter.parse(page_path)
     assert doc.frontmatter["status"] == "draft"
@@ -146,7 +148,7 @@ def test_seed_meta_installs_from_source_project(tmp_path: Path, monkeypatch: pyt
     dest_page = tmp_path / "dest" / "content" / "wiki" / "meta" / "bht.md"
     assert dest_page.exists()
 
-    index_content = (tmp_path / "dest" / "content" / "WIKI_INDEX.md").read_text(encoding="utf-8")
+    index_content = (tmp_path / "dest" / "content" / "WIKI_ALL.md").read_text(encoding="utf-8")
     assert "BHT" in index_content
 
 

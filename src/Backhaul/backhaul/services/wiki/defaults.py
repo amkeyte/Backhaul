@@ -17,6 +17,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from backhaul.foundation import markers
+
 
 class DefaultsError(Exception):
     """Raised when the source wiki has no pages under the requested category to copy."""
@@ -42,7 +44,9 @@ def seed_meta_wiki(
     if not source_dir.is_dir():
         raise DefaultsError(f"{source_dir}: no such category in the source wiki")
 
-    source_pages = sorted(source_dir.glob("*.md"))
+    source_pages = sorted(
+        p for p in source_dir.glob("*.md") if not markers.is_generated_folder_index(p)
+    )
     if not source_pages:
         raise DefaultsError(f"{source_dir}: no pages found to install")
 

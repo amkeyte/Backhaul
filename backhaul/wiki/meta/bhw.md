@@ -38,13 +38,25 @@ bhw new --category reference --title "How the Cartridge Mechanism Actually Works
 ## Status
 
 `draft` -> `verified` / `published` — informational only. Unlike BHT's ticket status, nothing
-here gates whether a page shows up in `WIKI_INDEX.md`; all statuses are listed.
+here gates whether a page is indexed; all statuses are listed.
 
 ## Title length
 
-`WIKI_INDEX.md` renders each page's title as a table column — same reasoning as BHT's length
+The index pages render each page's title as a table column — same reasoning as BHT's length
 standard (see `meta/bht.md`). Target title length ≤ ~40 characters; let `summary` carry the
 detail instead.
+
+## Index pages
+
+The wiki is browsed as a tree, so nobody has to read one long list:
+
+- `WIKI_INDEX.md` lists the top-level folders with their page counts.
+- Each folder has a generated `_index.md`: its landing page, its subfolders with page counts, and
+  only the pages directly in it. Never edit one; a `_index.md` you write by hand is left alone.
+- `WIKI_ALL.md` holds every page in one list. Search it to find a page; drill down to browse.
+
+A folder's **landing page** is a hand-written page named after it (`satchel/satchel.md`, or
+`_satchel.md`). Its summary also describes the folder in the list above it.
 
 ## Cross-references: use real relative links, not double brackets
 
@@ -77,8 +89,8 @@ broken link.
 
 ```
 bhw new --category <cat> --title "..." [--slug code] [--summary "..."] [--status draft]
-bhw index [--output PATH] [--category <prefix>] [--title "..."]   # --category scopes to one subtree
-bhw refresh                 # recompute breadcrumbs + rebuild the index
+bhw index [--output PATH] [--category <prefix>] [--title "..."]   # --category or --output writes one flat list instead
+bhw refresh                 # recompute breadcrumbs + rebuild the indexes
 bhw seed-meta [--category meta]   # install this project's canonical module-usage pages into another project
 bhw projects
 ```
