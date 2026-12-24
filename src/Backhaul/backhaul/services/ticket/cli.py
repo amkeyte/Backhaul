@@ -1,4 +1,4 @@
-"""CLI entry point for BHT (BackhaulTicket): open, close, and roll up tickets into a board.
+"""CLI entry point for BHT (BackhaulTicket): open, lock, close, and roll up tickets into a board.
 
 Console script: `bht` (see pyproject.toml [project.scripts]). Every invocation reads
 config.local.json fresh, per foundation/config.py's docstring — no reliance on env vars or
@@ -16,11 +16,13 @@ from backhaul.foundation import body_log as _body_log
 from backhaul.foundation import build_info as _build_info
 from backhaul.foundation import clients as _clients
 from backhaul.foundation import config as _config
+from backhaul.foundation import filesafety as _filesafety
 from backhaul.foundation import frontmatter as _frontmatter
 from backhaul.foundation import projects as _projects
 
 from . import board as _board
 from . import create as _create
+from . import lock as _lock
 from . import registry as _registry
 from .schema import STATES, TicketValidationError, validate
 
@@ -80,29 +82,35 @@ def _build_boards(cfg: dict, tickets_root: Path) -> None:
 def _cmd_open(args: argparse.Namespace) -> int:
     cfg = _config.load_config(_resolve_config_path(args))
     tickets_root = _tickets_root(cfg)
-    path = _create.create_ticket(
-        tickets_root=tickets_root,
-        registry_path=_registry_path(tickets_root),
-        client=args.client,
-        title=args.title,
-        uid=args.uid,
-        slug=args.slug,
-        context=args.context,
-        priority=args.priority,
-    )
+    with _lock.writing(tickets_root):
+        try:
+            path = _create.create_ticket(
+                tickets_root=tickets_root,
+                registry_path=_registry_path(tickets_root),
+                client=args.client,
+                title=args.title,
+                uid=args.uid,
+                slug=args.slug,
+                context=args.context,
+                priority=args.priority,
+                lock_by=args.lock_by,
+            )
+        except _create.DuplicateTicketError as e:
+            print(f"FAIL: {e}")
+            return 1
 
-    uid = _frontmatter.parse(path).frontmatter["uid"]
-    folder = _registry.resolve_client_folder(cfg, uid, tickets_root)
-    dashboard_path = _dashboard_path(cfg, tickets_root)
-    project_name = _config.get_project_name(cfg)
+        uid = _frontmatter.parse(path).frontmatter["uid"]
+        folder = _registry.resolve_client_folder(cfg, uid, tickets_root)
+        dashboard_path = _dashboard_path(cfg, tickets_root)
+        project_name = _config.get_project_name(cfg)
 
-    board_path = _board_path(tickets_root)
-    _board.refresh_board_link(
-        path, board_path, folder_path=folder,
-        dashboard_path=dashboard_path, project_name=project_name,
-        clients=_clients.get_clients(cfg),
-    )
-    _build_boards(cfg, tickets_root)
+        board_path = _board_path(tickets_root)
+        _board.refresh_board_link(
+            path, board_path, folder_path=folder,
+            dashboard_path=dashboard_path, project_name=project_name,
+            clients=_clients.get_clients(cfg),
+        )
+        _build_boards(cfg, tickets_root)
 
     if len(args.title) > _TITLE_GUIDELINE:
         print(
@@ -117,7 +125,7 @@ def _cmd_open(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
 
-    print(f"OK: opened {path.name}")
+    print(f"OK: opened {path.name}" + (f", locked by {args.lock_by}" if args.lock_by else ""))
     return 0
 
 
@@ -143,25 +151,76 @@ def _find_one_ticket(tickets_root: Path, ticket_id: str) -> Path | None:
 
 
 def _cmd_close(args: argparse.Namespace) -> int:
+    """Set a ticket to done. Takes off the caller's own lock with it."""
     cfg = _config.load_config(_resolve_config_path(args))
     tickets_root = _tickets_root(cfg)
     path = _find_one_ticket(tickets_root, args.id)
     if path is None:
         return 1
 
-    doc = _frontmatter.parse(path)
-    try:
-        validate(doc.frontmatter)
-    except TicketValidationError as e:
-        print(f"FAIL: {path.name}: {e}")
+    with _lock.writing(tickets_root):
+        doc = _frontmatter.parse(path)
+        try:
+            validate(doc.frontmatter)
+            _lock.check(doc.frontmatter, args.by)
+        except (TicketValidationError, _lock.TicketLockedError) as e:
+            print(f"FAIL: {path.name}: {e}")
+            return 1
+
+        doc.frontmatter["status"] = "done"
+        doc.frontmatter["closed"] = date.today().isoformat()
+        _lock.release(doc.frontmatter)
+        _frontmatter.write(doc)
+
+        _build_boards(cfg, tickets_root)
+    print(f"OK: closed {path.name}")
+    return 0
+
+
+def _cmd_lock(args: argparse.Namespace) -> int:
+    """Tag a ticket as being edited, so other sessions leave it alone — see lock.py."""
+    cfg = _config.load_config(_resolve_config_path(args))
+    tickets_root = _tickets_root(cfg)
+    path = _find_one_ticket(tickets_root, args.id)
+    if path is None:
         return 1
 
-    doc.frontmatter["status"] = "done"
-    doc.frontmatter["closed"] = date.today().isoformat()
-    _frontmatter.write(doc)
+    with _lock.writing(tickets_root):
+        doc = _frontmatter.parse(path)
+        try:
+            _lock.take(doc.frontmatter, args.by)
+        except _lock.TicketLockedError as e:
+            print(f"FAIL: {path.name}: {e}")
+            return 1
+        _frontmatter.write(doc)
+        _build_boards(cfg, tickets_root)
+    print(f"OK: locked {path.name} by {args.by}. Read it again before you edit it.")
+    return 0
 
-    _build_boards(cfg, tickets_root)
-    print(f"OK: closed {path.name}")
+
+def _cmd_unlock(args: argparse.Namespace) -> int:
+    cfg = _config.load_config(_resolve_config_path(args))
+    tickets_root = _tickets_root(cfg)
+    path = _find_one_ticket(tickets_root, args.id)
+    if path is None:
+        return 1
+
+    with _lock.writing(tickets_root):
+        doc = _frontmatter.parse(path)
+        held = _lock.describe(doc.frontmatter)
+        if not held:
+            print(f"OK: {path.name} was not locked")
+            return 0
+        if not args.force:
+            try:
+                _lock.check(doc.frontmatter, args.by)
+            except _lock.TicketLockedError as e:
+                print(f"FAIL: {path.name}: {e}")
+                return 1
+        _lock.release(doc.frontmatter)
+        _frontmatter.write(doc)
+        _build_boards(cfg, tickets_root)
+    print(f"OK: unlocked {path.name} (was locked by {held})")
     return 0
 
 
@@ -178,20 +237,22 @@ def _cmd_status(args: argparse.Namespace) -> int:
     if path is None:
         return 1
 
-    doc = _frontmatter.parse(path)
-    try:
-        validate(doc.frontmatter)
-    except TicketValidationError as e:
-        print(f"FAIL: {path.name}: {e}")
-        return 1
+    with _lock.writing(tickets_root):
+        doc = _frontmatter.parse(path)
+        try:
+            validate(doc.frontmatter)
+            _lock.check(doc.frontmatter, args.by)
+        except (TicketValidationError, _lock.TicketLockedError) as e:
+            print(f"FAIL: {path.name}: {e}")
+            return 1
 
-    doc.frontmatter["status"] = args.value
-    if args.value != "done" and doc.frontmatter.get("closed"):
-        # Reopening a previously-done ticket -- closed no longer describes anything real.
-        doc.frontmatter["closed"] = None
-    _frontmatter.write(doc)
+        doc.frontmatter["status"] = args.value
+        if args.value != "done" and doc.frontmatter.get("closed"):
+            # Reopening a previously-done ticket -- closed no longer describes anything real.
+            doc.frontmatter["closed"] = None
+        _frontmatter.write(doc)
 
-    _build_boards(cfg, tickets_root)
+        _build_boards(cfg, tickets_root)
     print(f"OK: set {path.name} to status {args.value!r}")
     return 0
 
@@ -217,13 +278,16 @@ def _cmd_log(args: argparse.Namespace) -> int:
         print("FAIL: no entry text given (use --entry, --entry-file, or pipe text via stdin)")
         return 1
 
-    doc = _frontmatter.parse(path)
-    try:
-        doc.body = _body_log.append_log_entry(doc.body, entry_text)
-    except _body_log.BodyLogError as e:
-        print(f"FAIL: {path.name}: {e}")
-        return 1
-    _frontmatter.write(doc)
+    # Not before here: reading the entry from stdin can wait on a person.
+    with _lock.writing(tickets_root):
+        doc = _frontmatter.parse(path)
+        try:
+            _lock.check(doc.frontmatter, args.by)
+            doc.body = _body_log.append_log_entry(doc.body, entry_text)
+        except (_body_log.BodyLogError, _lock.TicketLockedError) as e:
+            print(f"FAIL: {path.name}: {e}")
+            return 1
+        _frontmatter.write(doc)
     print(f"OK: appended log entry to {path.name}")
     return 0
 
@@ -232,13 +296,14 @@ def _cmd_board(args: argparse.Namespace) -> int:
     cfg = _config.load_config(_resolve_config_path(args))
     tickets_root = _tickets_root(cfg)
     out = Path(args.output) if args.output else _board_path(tickets_root)
-    if args.output:
-        _board.build_board(
-            tickets_root, out,
-            dashboard_path=_dashboard_path(cfg, tickets_root), project_name=_config.get_project_name(cfg),
-        )
-    else:
-        _build_boards(cfg, tickets_root)
+    with _lock.writing(tickets_root):
+        if args.output:
+            _board.build_board(
+                tickets_root, out,
+                dashboard_path=_dashboard_path(cfg, tickets_root), project_name=_config.get_project_name(cfg),
+            )
+        else:
+            _build_boards(cfg, tickets_root)
     print(f"OK: wrote board to {out}")
     return 0
 
@@ -248,7 +313,8 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
 
     Useful whenever links were generated somewhere other than this machine (a different
     checkout path) and need to be recomputed against
-    this machine's real, resolved paths.
+    this machine's real, resolved paths. Leaves a locked ticket's file alone: somebody is
+    editing it, and only its links would change.
     """
     cfg = _config.load_config(_resolve_config_path(args))
     tickets_root = _tickets_root(cfg)
@@ -258,25 +324,32 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
     registry_name = _registry_path(tickets_root).name
 
     count = 0
-    for ticket_path in sorted(tickets_root.glob("*.md")):
-        if ticket_path.name == registry_name:
-            continue
-        try:
-            doc = _frontmatter.parse(ticket_path)
-        except _frontmatter.FrontmatterError:
-            continue
-        uid = doc.frontmatter.get("uid")
-        if not uid:
-            continue
-        folder = _registry.resolve_client_folder(cfg, uid, tickets_root)
-        _board.refresh_board_link(
-            ticket_path, board_path, folder_path=folder,
-            dashboard_path=dashboard_path, project_name=project_name,
-            clients=_clients.get_clients(cfg),
-        )
-        count += 1
+    skipped = []
+    with _lock.writing(tickets_root):
+        for ticket_path in sorted(tickets_root.glob("*.md")):
+            if ticket_path.name == registry_name:
+                continue
+            try:
+                doc = _frontmatter.parse(ticket_path)
+            except _frontmatter.FrontmatterError:
+                continue
+            uid = doc.frontmatter.get("uid")
+            if not uid:
+                continue
+            if doc.frontmatter.get("locked_by"):
+                skipped.append(f"{ticket_path.name} ({_lock.describe(doc.frontmatter)})")
+                continue
+            folder = _registry.resolve_client_folder(cfg, uid, tickets_root)
+            _board.refresh_board_link(
+                ticket_path, board_path, folder_path=folder,
+                dashboard_path=dashboard_path, project_name=project_name,
+                clients=_clients.get_clients(cfg),
+            )
+            count += 1
 
-    _build_boards(cfg, tickets_root)
+        _build_boards(cfg, tickets_root)
+    if skipped:
+        print(f"note: left {len(skipped)} locked ticket(s) alone: {', '.join(skipped)}")
     print(f"OK: refreshed {count} ticket(s), rebuilt the board at {board_path}")
     return 0
 
@@ -289,6 +362,14 @@ def _cmd_projects(args: argparse.Namespace) -> int:
     for name, path in sorted(known.items()):
         print(f"{name}: {path}")
     return 0
+
+
+def _name(value: str) -> str:
+    """A name for a lock: one line, not empty."""
+    name = " ".join(value.split())
+    if not name:
+        raise argparse.ArgumentTypeError("a name can't be empty")
+    return name
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -309,7 +390,22 @@ def main(argv: list[str] | None = None) -> int:
     p_open.add_argument("--slug", default=None, help="Short filename code (e.g. \"alma\"). Defaults to a slugified --title.")
     p_open.add_argument("--context", default=None)
     p_open.add_argument("--priority", default="normal")
+    p_open.add_argument("--lock-by", type=_name, default=None, metavar="NAME", help="Open it already locked by this name, to write the body before anyone else touches it.")
     p_open.set_defaults(func=_cmd_open)
+
+    by_help = "Your name. Only needed on a ticket you have locked."
+
+    p_lock = sub.add_parser("lock", help="Lock a ticket while you edit it, so other sessions leave it alone.")
+    p_lock.add_argument("id")
+    p_lock.add_argument("--by", type=_name, required=True, metavar="NAME", help="Who holds the lock, shown on the board.")
+    p_lock.set_defaults(func=_cmd_lock)
+
+    p_unlock = sub.add_parser("unlock", help="Take your lock off a ticket.")
+    p_unlock.add_argument("id")
+    p_unlock_who = p_unlock.add_mutually_exclusive_group(required=True)
+    p_unlock_who.add_argument("--by", type=_name, metavar="NAME", help="The name the ticket was locked with.")
+    p_unlock_who.add_argument("--force", action="store_true", help="Take off somebody else's lock, left by a session that is over.")
+    p_unlock.set_defaults(func=_cmd_unlock)
 
     p_status = sub.add_parser(
         "status",
@@ -317,16 +413,19 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_status.add_argument("id")
     p_status.add_argument("value", choices=list(_STATUS_COMMAND_VALUES))
+    p_status.add_argument("--by", type=_name, default=None, metavar="NAME", help=by_help)
     p_status.set_defaults(func=_cmd_status)
 
     p_log = sub.add_parser("log", help="Add a dated entry at the top of a ticket's Log section.")
     p_log.add_argument("id")
     p_log.add_argument("--entry", default=None, help="Entry text. Reads --entry-file or stdin if omitted.")
     p_log.add_argument("--entry-file", default=None, help="Read entry text from this file instead of --entry.")
+    p_log.add_argument("--by", type=_name, default=None, metavar="NAME", help=by_help)
     p_log.set_defaults(func=_cmd_log)
 
     p_close = sub.add_parser("close", help="Close an existing ticket by ID (or ID prefix).")
     p_close.add_argument("id")
+    p_close.add_argument("--by", type=_name, default=None, metavar="NAME", help=by_help)
     p_close.set_defaults(func=_cmd_close)
 
     p_board = sub.add_parser("board", help="Rebuild the work board.")
@@ -345,7 +444,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     try:
         return args.func(args)
-    except (_config.ConfigError, _projects.ProjectsError) as e:
+    except (_config.ConfigError, _projects.ProjectsError, _filesafety.BusyError) as e:
         print(f"FAIL: {e}", file=sys.stderr)
         return 1
 

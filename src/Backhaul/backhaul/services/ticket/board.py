@@ -36,6 +36,11 @@ def _relpath(target: str | Path, start: str | Path) -> str:
     return os.path.relpath(Path(target).resolve(), Path(start).resolve()).replace(os.sep, "/")
 
 
+def _title(title: str, locked_by: str | None) -> str:
+    """The title cell. A lock shows in front, where each role already looks for its own name."""
+    return f"[Locked: {locked_by}] {title}" if locked_by else title
+
+
 def _row(item: dict, board_dir: Path) -> str:
     ticket = validate(item)
     path = item.get("_path")
@@ -51,7 +56,7 @@ def _row(item: dict, board_dir: Path) -> str:
         id_cell = ticket.id
         edit = ""
     context = ticket.context or ""
-    return f"| {id_cell} | {ticket.client} | {ticket.priority} | {ticket.title} | {context} | {edit} |"
+    return f"| {id_cell} | {ticket.client} | {ticket.priority} | {_title(ticket.title, ticket.locked_by)} | {context} | {edit} |"
 
 
 def _render_table(items: list[dict], board_dir: Path) -> str:
@@ -160,7 +165,7 @@ def render_board_page(
                 names.get(uid, uid),
                 status,
                 priority,
-                str(item.get("title") or ""),
+                _title(str(item.get("title") or ""), item.get("locked_by")),
                 str(item.get("context") or ""),
                 filterpage.Link("Edit", handler_uri.build_uri(_EDIT_SCHEME, path)),
             ],
@@ -248,4 +253,7 @@ def refresh_board_link(
         client=crumb,
     )
     doc.body = markers.refresh_block(doc.body, header.MARKER_NAME, block)
-    _frontmatter.write(doc)
+    # Nearly every ticket is already right. Not rewriting those keeps `bht refresh` short, and it
+    # holds the write lock the whole time.
+    if path.read_bytes() != _frontmatter.serialize(doc).encode("utf-8"):
+        _frontmatter.write(doc)

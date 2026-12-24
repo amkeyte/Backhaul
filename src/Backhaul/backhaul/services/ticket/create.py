@@ -16,8 +16,9 @@ from pathlib import Path
 from backhaul.foundation import filesafety, frontmatter as _frontmatter
 from backhaul.foundation import identity, slugify, templating
 
+from . import lock as _lock
 from . import registry
-from .schema import TicketFrontmatter
+from .schema import OPEN_STATES, TicketFrontmatter
 
 _TEMPLATE_PATH = Path(__file__).parent / "templates" / "ticket.md.tmpl"
 _ID_PREFIX_RE = re.compile(r"^([A-Za-z0-9]+)_(\d+)")
@@ -32,6 +33,24 @@ def _existing_numbers(tickets_root: Path, uid: str) -> list[int]:
     return numbers
 
 
+class DuplicateTicketError(ValueError):
+    """Raised when the client already has an unfinished ticket with the same title."""
+
+
+def _refuse_same_title(tickets_root: Path, uid: str, title: str) -> None:
+    """Two sessions filing the same thing, or one repeating a command it thought had failed."""
+    wanted = title.strip().casefold()
+    for path in tickets_root.glob(f"{uid}_*.md"):
+        try:
+            fm = _frontmatter.parse(path).frontmatter
+        except _frontmatter.FrontmatterError:
+            continue
+        if fm.get("status") in OPEN_STATES and str(fm.get("title", "")).strip().casefold() == wanted:
+            raise DuplicateTicketError(
+                f"{path.name} is unfinished and has the same title. Use that ticket, or pick another title"
+            )
+
+
 def create_ticket(
     *,
     tickets_root: str | Path,
@@ -43,6 +62,7 @@ def create_ticket(
     context: str | None = None,
     priority: str = "normal",
     today: date | None = None,
+    lock_by: str | None = None,
 ) -> Path:
     """Create a new ticket file under tickets_root and return its path.
 
@@ -52,13 +72,18 @@ def create_ticket(
     slugified — defaults to slugify(title) when omitted. Either way the value is run through
     slugify() (idempotent on an already-clean code), so a hand-typed slug can't smuggle spaces
     or odd casing into the filename. Refuses to overwrite an existing file
-    (foundation.filesafety.safe_write's default behavior).
+    (foundation.filesafety.safe_write's default behavior), and refuses a title that an unfinished
+    ticket of the same client already has. `lock_by` creates it already locked by that name.
+
+    The number is only safe if nobody else picks one at the same time: call this inside
+    lock.writing(tickets_root).
     """
     tickets_root = Path(tickets_root)
     tickets_root.mkdir(parents=True, exist_ok=True)
 
     if uid is None:
         uid = registry.find_uid(registry_path, client) or registry.suggest_uid(client)
+    _refuse_same_title(tickets_root, uid, title)
     registry.register_uid(registry_path, uid, client)
 
     number = identity.next_number(uid, _existing_numbers(tickets_root, uid))
@@ -95,6 +120,9 @@ def create_ticket(
     )
 
     fm = {k: v for k, v in asdict(ticket).items()}
+    _lock.release(fm)  # the fields are only there while the ticket is locked
+    if lock_by:
+        fm.update(_lock.tag(lock_by))
     # Field order in the file: id first (human-scannable), then the rest as declared.
     fm = {"id": fm.pop("id"), **fm}
 

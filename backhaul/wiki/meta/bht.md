@@ -6,7 +6,7 @@ title: BHT — Ticket Conventions
 summary: Ticket ID scheme, slug convention, and CLI cheatsheet.
 keywords: null
 status: draft
-updated: '2026-12-19'
+updated: '2026-12-23'
 ---
 
 <!-- bh-header:start -->
@@ -44,6 +44,38 @@ the filename.
 `open` -> `in-progress` | `blocked` -> `done`. Only `done` tickets drop off `BOARD.md` — they
 stay on disk, just excluded from the live board.
 
+## Locks
+
+Lock a ticket before you edit its file by hand, and unlock it when you are done:
+
+```
+bht lock FRO_496 --by Jeff
+bht unlock FRO_496 --by Jeff
+```
+
+The lock is a tag in the ticket's frontmatter (`locked_by`, `locked_at`), and the board shows
+`[Locked: Jeff]` in front of the title. Read the ticket again after you lock it, since it may have
+changed just before.
+
+**A ticket somebody else has locked is theirs until they unlock it.** `bht log`, `status`, `close`
+and `lock` refuse it. An editor doesn't, so look for `locked_by` before you edit a ticket's file.
+
+- While you hold the lock, add `--by <your name>` to `bht log`, `status` and `close`. Closing the
+  ticket unlocks it.
+- A second `bht lock` fails even with the same name, because two sessions can run under one persona.
+- `bht open ... --lock-by Jeff` opens a ticket already locked, to write its body before anyone else
+  touches it.
+- `bht refresh` leaves a locked ticket's file alone and says so.
+- A lock has no time limit. If the session that took it is over, `bht unlock <id> --force` takes it
+  off. Check `locked_at` first, and ask the owner if you can't tell.
+
+You don't need a lock to run a single `bht` command: commands wait for each other by themselves, so
+two sessions can't get the same ticket number or lose a log entry. Open tickets with `bht open`, not
+by making the file yourself, or that no longer holds.
+
+`bht open` refuses a title that an unfinished ticket of the same client already has. Use the ticket
+it names, or pick another title.
+
 ## Length standard (2026-08-11)
 
 `BOARD.md` renders `title` and `context` as table columns — long values wrap awkwardly in a
@@ -58,10 +90,12 @@ going over); it's a human convention, same as the roadmap-slug guidance in `bhrm
 ## CLI cheatsheet
 
 ```
-bht open --client <name> --title "..." [--uid X] [--slug code] [--context "..."] [--priority high]
-bht status <id-or-prefix> <in-progress|blocked|open>
-bht log <id-or-prefix> --entry "..." [--entry-file PATH]
-bht close <id-or-prefix>
+bht open --client <name> --title "..." [--uid X] [--slug code] [--context "..."] [--priority high] [--lock-by NAME]
+bht lock <id-or-prefix> --by NAME
+bht unlock <id-or-prefix> --by NAME | --force
+bht status <id-or-prefix> <in-progress|blocked|open> [--by NAME]
+bht log <id-or-prefix> --entry "..." [--entry-file PATH] [--by NAME]
+bht close <id-or-prefix> [--by NAME]
 bht board [--output PATH]
 bht refresh                 # recompute Board/Folder links against this machine's real paths
 bht projects                # list config/projects.json entries

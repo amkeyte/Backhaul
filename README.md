@@ -213,10 +213,26 @@ subfolder, doesn't get this project's reminder.
 
 ## Concurrent sessions
 
-Aggregate-file rebuilds (`BOARD.md`, `WIKI_INDEX.md`, `ROLES_INDEX.md`) are safe from corruption,
-since `safe_write()` writes atomically, but not from lost updates, which is low-stakes because
-those files are always regenerated wholesale. ID minting (`bht open`, `bhrm new`) has no locking
-and can collide under true concurrent creates; this is a known, accepted gap.
+`bht` commands take turns: each one that writes holds `tickets/.bht.lock` while it reads, changes
+and writes, so two sessions can't mint the same ticket number or lose each other's log entry. The
+operating system drops that hold when the process ends, so a crash can't leave it stuck. The file
+is empty and stays there; keep it out of git.
+
+A session that edits a ticket's file by hand locks the ticket first, so nobody else writes to it
+meanwhile:
+
+```
+bht lock FRO_496 --by Jeff      # tags the ticket, and the board shows [Locked: Jeff]
+bht unlock FRO_496 --by Jeff
+```
+
+`bht` then refuses to change that ticket for anyone else. `bht open` also refuses a title that an
+unfinished ticket of the same client already has. See the `bht` meta wiki page for the details.
+
+The wiki and roadmap have no locks. Aggregate-file rebuilds (`WIKI_INDEX.md`, `ROLES_INDEX.md`) are
+safe from corruption, since `safe_write()` writes atomically, but not from lost updates, which is
+low-stakes because those files are always regenerated wholesale. `bhrm new` can still mint the same
+ID twice under true concurrent creates; this is a known, accepted gap.
 
 ## Dogfooding: Backhaul tracks itself
 

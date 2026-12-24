@@ -40,5 +40,5 @@ hand-edit" notice, so it wouldn't get a second look in review either.
 
 - 2026-08-24: Ticket opened.
 <!-- bh-header:start -->
-**Fronthaul** — [Dashboard](../../BACKHAUL.md) · [Board](../BOARD.md) · [Folder](openfolder:////sessions/vigilant-magical-hamilton/mnt/Backhaul/backhaul)
+**Backhaul** — [Dashboard](../../BACKHAUL.md) · [Board](../BOARD.md) · [Folder](openfolder:///C:/_local/source/Backhaul)
 <!-- bh-header:end -->

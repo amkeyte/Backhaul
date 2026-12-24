@@ -16,12 +16,14 @@ from pathlib import Path
 from backhaul.foundation import build_info as _build_info
 from backhaul.foundation import clients as _clients
 from backhaul.foundation import config as _config
+from backhaul.foundation import filesafety as _filesafety
 from backhaul.foundation import hooks as _hooks
 from backhaul.foundation import lint as _lint
 from backhaul.foundation import projects as _projects
 from backhaul.modules.roadmap import graph as _roadmap_graph
 from backhaul.modules.roles import index as _roles_index
 from backhaul.services.ticket import board as _ticket_board
+from backhaul.services.ticket import lock as _ticket_lock
 from backhaul.services.wiki import index as _wiki_index
 
 from . import dashboard as _dashboard
@@ -114,15 +116,16 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
     index_path = wiki_root.parent / "WIKI_INDEX.md"
     output_path = _config.resolve_home_page(cfg, tickets_root.parent)
 
-    # The filter page first: the markdown board links to it once it exists.
-    _ticket_board.build_board_page(
-        tickets_root, board_path.with_name(_clients.BOARD_PAGE), clients=_clients.get_clients(cfg),
-        dashboard_path=output_path, project_name=project_name,
-    )
-    _ticket_board.build_board(
-        tickets_root, board_path,
-        dashboard_path=output_path, project_name=project_name,
-    )
+    with _ticket_lock.writing(tickets_root):
+        # The filter page first: the markdown board links to it once it exists.
+        _ticket_board.build_board_page(
+            tickets_root, board_path.with_name(_clients.BOARD_PAGE), clients=_clients.get_clients(cfg),
+            dashboard_path=output_path, project_name=project_name,
+        )
+        _ticket_board.build_board(
+            tickets_root, board_path,
+            dashboard_path=output_path, project_name=project_name,
+        )
     _wiki_index.build_tree(
         wiki_root, index_path,
         dashboard_path=output_path, project_name=project_name,
@@ -304,7 +307,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     try:
         return args.func(args)
-    except (_config.ConfigError, _projects.ProjectsError) as e:
+    except (_config.ConfigError, _projects.ProjectsError, _filesafety.BusyError) as e:
         print(f"FAIL: {e}", file=sys.stderr)
         return 1
 

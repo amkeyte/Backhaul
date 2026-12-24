@@ -42,5 +42,5 @@ patched by hand each time it recurs.
 - 2026-08-28: Superseded by BH_017 -- status validation on write already covers open/close; the real gap was the missing in-progress/blocked transition command, which bht status now provides. Closing as a duplicate rather than shipping redundant validation.
 - 2026-08-24: Ticket opened.
 <!-- bh-header:start -->
-**Fronthaul** — [Dashboard](../../BACKHAUL.md) · [Board](../BOARD.md) · [Folder](openfolder:////sessions/vigilant-magical-hamilton/mnt/Backhaul/backhaul)
+**Backhaul** — [Dashboard](../../BACKHAUL.md) · [Board](../BOARD.md) · [Folder](openfolder:///C:/_local/source/Backhaul)
 <!-- bh-header:end -->

@@ -34,6 +34,9 @@ class TicketFrontmatter:
     priority: str = "normal"
     opened: str | None = None
     closed: str | None = None
+    #: Who holds the ticket's lock and since when, see lock.py. Both None when nobody does.
+    locked_by: str | None = None
+    locked_at: str | None = None
 
     def __post_init__(self) -> None:
         if not self.id:
@@ -72,4 +75,6 @@ def validate(frontmatter: dict[str, Any]) -> TicketFrontmatter:
         priority=str(frontmatter.get("priority") or "normal"),
         opened=frontmatter.get("opened"),
         closed=frontmatter.get("closed"),
+        locked_by=frontmatter.get("locked_by") or None,
+        locked_at=frontmatter.get("locked_at") or None,
     )

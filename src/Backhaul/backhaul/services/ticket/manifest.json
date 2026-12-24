@@ -1,9 +1,9 @@
 {
   "id": "ticket",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "short_code": "BHT",
   "kind": "service",
-  "description": "Passdown ticket system: new_ticket, close, board rollup.",
+  "description": "Passdown ticket system: new_ticket, close, lock, board rollup.",
   "requires": ["foundation"],
   "always_enabled": true
 }

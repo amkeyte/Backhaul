@@ -373,3 +373,6 @@ src/Backhaul/config/projects.json
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Backhaul: held by a bht command while it writes, always empty
+.bht.lock
