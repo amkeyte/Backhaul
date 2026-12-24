@@ -61,17 +61,15 @@ not a growing tree, so the ceremony a registry buys elsewhere isn't worth it her
 ## The Launch link
 
 Every role page can carry a `## Session bootstrap prompt` heading followed by a fenced code
-block with the literal paste-in text for that role. `bhrole index`/`refresh` extract that block
-verbatim and build a `claude-cli://open?q=<prompt>&cwd=<project_root>` link. Clicking it opens a
-local Claude Code session in the project folder with the bootstrap prompt already in the input box;
-nothing is sent until you press Enter. A role page with no bootstrap-prompt section just gets no
-Launch link, never a hard error. The links are on `ROLES_LAUNCH.md`, beside the roster.
+block with the literal paste-in text for that role. For such a page, `bhrole index`/`refresh`
+build a `claude://code/new?q=<prompt>&folder=<project_root>` link. Clicking it opens a new session
+in the Claude desktop app, in the project folder, with a short prompt in the input box: rename the
+session to `<persona> - <title>`, then read the page and follow its bootstrap prompt. Nothing is
+sent until you send it. A role page with no bootstrap-prompt section just gets no Launch link,
+never a hard error. The links are in the roster, `ROLES_INDEX.md`, beside each role's Edit link.
 
-Keep the prompt short: `q` is limited to 5,000 characters. The scheme is documented at
-https://code.claude.com/docs/en/deep-links.
-
-Keep the fenced block as the literal text you want pasted in; don't wrap it in extra prose,
-since `bhrole` extracts it byte-for-byte.
+The local `folder` parameter is not documented; the SSH form of the scheme is, at
+https://code.claude.com/docs/en/desktop-ssh-admin.
 
 ## Status vocabulary
 

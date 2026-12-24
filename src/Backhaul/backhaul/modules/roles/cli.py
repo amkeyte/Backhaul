@@ -122,8 +122,7 @@ def _cmd_index(args: argparse.Namespace) -> int:
     }
     if args.title:
         kwargs["title"] = args.title
-    # Launch links go to ROLES_LAUNCH.md beside the roster: each one carries a whole URL-encoded prompt.
-    _index.build_index(roles_root, out, launch_path=out.with_name("ROLES_LAUNCH.md"), **kwargs)
+    _index.build_index(roles_root, out, **kwargs)
     print(f"OK: wrote index to {out}")
     return 0
 
@@ -160,7 +159,6 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
         roles_root, index_path,
         dashboard_path=dashboard_path, project_name=project_name,
         project_root=_project_root(roles_root),
-        launch_path=index_path.with_name("ROLES_LAUNCH.md"),
     )
     print(f"OK: refreshed {count} role(s), rebuilt the roster at {index_path}")
     return 0

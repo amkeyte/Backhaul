@@ -185,9 +185,9 @@ for standing up a fresh agent session in that role. Optional — add `"roles"` t
 Unlike BHT/BHW/BHRM, role pages use a **flat slug identity** — a role's `id` is just its
 `slug`, no numbering or shared registry — since a project's role set is a short list, not a
 growing tree. A role page carrying a `## Session bootstrap prompt` heading + fenced code block
-gets a **Launch link** on `ROLES_LAUNCH.md`: a `claude-cli://open?q=<prompt>&cwd=<project root>` deep link that opens a local
-Claude Code session in the project folder with the bootstrap prompt already in the input box,
-ready to send. A role page without that section just has no Launch link.
+gets a **Launch link** in the roster (`ROLES_INDEX.md`), beside its Edit link: a
+`claude://code/new` deep link that opens a new session in the Claude desktop app, in the project
+folder, with a short prompt that names the session and points it at the role page, ready to send. A role page without that section just has no Launch link.
 
 ```
 bhrole --project lunaflow new --title "QA" --slug qa --persona "Lothar" --purpose "..." --authority "..."

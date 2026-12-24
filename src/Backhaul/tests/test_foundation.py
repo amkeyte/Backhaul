@@ -575,12 +575,12 @@ def test_decode_uri_rejects_wrong_scheme():
 
 def test_build_code_link_prompt_only():
     link = claude_link.build_code_link("fix the bug")
-    assert link == "claude-cli://open?q=fix%20the%20bug"
+    assert link == "claude://code/new?q=fix%20the%20bug"
 
 
 def test_build_code_link_with_cwd():
     link = claude_link.build_code_link("fix the bug", cwd=r"C:\repo")
-    assert link == "claude-cli://open?q=fix%20the%20bug&cwd=C%3A%5Crepo"
+    assert link == "claude://code/new?q=fix%20the%20bug&folder=C%3A%5Crepo"
 
 
 # --- projects --------------------------------------------------------------------------

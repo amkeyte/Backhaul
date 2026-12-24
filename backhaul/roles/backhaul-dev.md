@@ -78,7 +78,7 @@ trusted first and where deeper investment pays off:
 
 - **CLI/UX and deep-link integration.** The argparse subcommand patterns shared across
   `bht`/`bhw`/`bhrm`/`bhrole`/`backhaul` (consistent `--project`/`--config` resolution, the
-  `OK:`/`FAIL:` output convention), `foundation/claude_link.py`'s `claude-cli://` URL building, and
+  `OK:`/`FAIL:` output convention), `foundation/claude_link.py`'s `claude://` URL building, and
   the `editmd:`/`openfolder:` Windows protocol handlers (`modules/handlers/`, their `.vbs`
   install scripts) — the layer a human or a launched role actually touches.
 - **Graph algorithms and visualization.** `modules/roadmap/graph.py`'s cycle detection (DFS
@@ -125,7 +125,7 @@ requirement is recoverable; a lost local edit isn't.
 ## Session bootstrap prompt
 
 Paste this into a fresh session to stand up this role. Keep this fenced block as the literal
-paste-in text — modules/roles/launch.py extracts it verbatim to build this role's Launch link.
+paste-in text — this role's Launch link tells a new session to read it from here.
 
 ```
 You are picking up the Backhaul Dev role, playing Leia. This project is Backhaul itself — the

@@ -158,7 +158,6 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
             roles_root, roles_index_path,
             dashboard_path=output_path, project_name=project_name,
             project_root=roles_root.parent.parent,
-            launch_path=roles_index_path.with_name("ROLES_LAUNCH.md"),
         )
 
     clients = _clients.get_clients(cfg)

@@ -1,5 +1,5 @@
 """Tests for modules/roles (BHRole) — schema, page creation, header, index, and the
-claude-cli:// launch-link extraction.
+claude:// launch-link extraction.
 
 Only synthetic fixtures under tmp_path are used here, never real project data, per
 migration/PYTHON_PROJECT_SETUP.md's fixtures note.
@@ -7,6 +7,7 @@ migration/PYTHON_PROJECT_SETUP.md's fixtures note.
 
 import urllib.parse
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 
@@ -156,7 +157,7 @@ def test_extract_bootstrap_prompt_ignores_earlier_fences():
 
 
 def test_build_launch_link_opens_claude_code_in_project_root(tmp_path: Path):
-    """project_root becomes the link's cwd, and the prompt is passed through unchanged."""
+    """project_root becomes the link's folder, and the prompt points at the page."""
     roles_root = tmp_path / "roles"
     path = _create.create_role(roles_root=roles_root, title="Dev", slug="dev")
     doc = _frontmatter.parse(path)
@@ -169,11 +170,12 @@ def test_build_launch_link_opens_claude_code_in_project_root(tmp_path: Path):
     )
     _frontmatter.write(doc)
 
-    link = _launch.build_launch_link(path, project_root=r"C:\_local\source\LunaFlow_A")
-    assert link == (
-        "claude-cli://open?q=You%20are%20Dev."
-        "&cwd=C%3A%5C_local%5Csource%5CLunaFlow_A"
+    link = _launch.build_launch_link(path, project_root=tmp_path)
+    prompt = (
+        'First, rename this session to "Dev". Then read roles/dev.md '
+        'and follow its "Session bootstrap prompt" section.'
     )
+    assert link == f"claude://code/new?q={quote(prompt)}&folder={quote(str(tmp_path))}"
 
 
 def test_build_launch_link_omits_cwd_without_project_root(tmp_path: Path):
@@ -190,7 +192,8 @@ def test_build_launch_link_omits_cwd_without_project_root(tmp_path: Path):
     _frontmatter.write(doc)
 
     link = _launch.build_launch_link(path)
-    assert link == "claude-cli://open?q=You%20are%20Dev."
+    assert link.startswith("claude://code/new?q=First%2C%20rename")
+    assert "folder=" not in link
 
 
 def test_build_launch_link_none_without_bootstrap_prompt(tmp_path: Path):
@@ -272,9 +275,9 @@ def test_build_index_includes_launch_link_when_bootstrap_prompt_present(tmp_path
     out = tmp_path / "ROLES_INDEX.md"
     _index.build_index(roles_root, out, project_root=r"C:\_local\source\LunaFlow_A")
     content = out.read_text(encoding="utf-8")
-    assert "[Launch](claude-cli://open?q=" in content
-    assert "folder=" not in content
-    assert "You%20are%20QA." in content
+    assert "[Launch](claude://code/new?q=" in content
+    assert "&folder=" in content
+    assert "Session%20bootstrap%20prompt" in content
 
 
 def test_build_index_omits_launch_link_without_bootstrap_prompt(tmp_path: Path):
@@ -291,7 +294,7 @@ def test_build_index_omits_launch_link_without_bootstrap_prompt(tmp_path: Path):
     out = tmp_path / "ROLES_INDEX.md"
     _index.build_index(roles_root, out)
     content = out.read_text(encoding="utf-8")
-    assert "claude-cli://" not in content
+    assert "claude://" not in content
     assert "[Empty]" in content
 
 
@@ -316,39 +319,18 @@ def _make_role_with_prompt(roles_root: Path, title: str, slug: str, prompt: str)
     _frontmatter.write(doc)
 
 
-def test_build_index_with_launch_path_moves_launch_links_to_their_own_page(tmp_path: Path):
+def test_build_index_puts_the_launch_link_beside_the_edit_link(tmp_path: Path):
     roles_root = tmp_path / "roles"
     _make_role_with_prompt(roles_root, "QA", "qa", "You are QA. " + "x" * 2000)
     out = tmp_path / "ROLES_INDEX.md"
-    launch = tmp_path / "ROLES_LAUNCH.md"
 
-    _index.build_index(roles_root, out, launch_path=launch, project_root=r"C:\_local\source\LunaFlow_A")
+    _index.build_index(roles_root, out, project_root=r"C:\_local\source\LunaFlow_A")
 
     index = out.read_text(encoding="utf-8")
-    page = launch.read_text(encoding="utf-8")
-    assert "claude-cli://" not in index
-    assert "| Launch |" not in index
-    assert "Launch links: [ROLES_LAUNCH.md](ROLES_LAUNCH.md)" in index
-    assert "[QA](roles/qa.md)" in index
-    assert "| Role | Launch |" in page
-    assert "[Launch](claude-cli://open?q=" in page
-    assert "[QA](roles/qa.md)" in page
-    assert len(index) < len(page)
-
-
-def test_build_index_with_launch_path_writes_no_page_when_no_role_has_a_prompt(tmp_path: Path):
-    roles_root = tmp_path / "roles"
-    roles_root.mkdir(parents=True)
-    doc = _frontmatter.ParsedDoc(
-        frontmatter={"id": "empty", "slug": "empty", "title": "Empty"},
-        body="# Empty\n\nNo bootstrap prompt section at all.\n",
-        path=roles_root / "empty.md",
-    )
-    _frontmatter.write(doc)
-    out = tmp_path / "ROLES_INDEX.md"
-    launch = tmp_path / "ROLES_LAUNCH.md"
-
-    _index.build_index(roles_root, out, launch_path=launch)
-
-    assert not launch.exists()
-    assert "Launch links:" not in out.read_text(encoding="utf-8")
+    assert "| Purpose | Launch | Edit |" in index
+    row = next(line for line in index.splitlines() if "[QA]" in line)
+    launch, edit = row.strip("| ").split(" | ")[-2:]
+    assert launch.startswith("[Launch](claude://code/new?q=")
+    assert edit.startswith("[Edit](editmd:")
+    assert "xxxx" not in index  # the link points at the prompt, it doesn't carry it
+    assert [p.name for p in tmp_path.glob("*.md")] == ["ROLES_INDEX.md"]
