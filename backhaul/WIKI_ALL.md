@@ -24,7 +24,7 @@
 
 | Title | Status | Summary | Edit |
 |---|---|---|---|
-| [Backhaul — Cross-Service Command Conventions](wiki/meta/backhaul.md) | draft | The top-level backhaul CLI: dashboard, lint, projects — commands that span every service instead of belonging to one. | [Edit](editmd:///C:/_local/source/Backhaul/backhaul/wiki/meta/backhaul.md) |
+| [Backhaul — Cross-Service Command Conventions](wiki/meta/backhaul.md) | draft | The top-level backhaul CLI: dashboard, lint, hooks, projects — commands that span every service instead of belonging to one. | [Edit](editmd:///C:/_local/source/Backhaul/backhaul/wiki/meta/backhaul.md) |
 | [BHRM — Roadmap Conventions](wiki/meta/bhrm.md) | draft | Roadmap node ID scheme, why short slugs matter here, and CLI cheatsheet. | [Edit](editmd:///C:/_local/source/Backhaul/backhaul/wiki/meta/bhrm.md) |
 | [BHRole — Agent Role Conventions](wiki/meta/bhrole.md) | draft | Role page ID scheme, why bootstrap prompts must stay evergreen, the Launch link mechanism, and CLI cheatsheet. | [Edit](editmd:///C:/_local/source/Backhaul/backhaul/wiki/meta/bhrole.md) |
 | [BHT — Ticket Conventions](wiki/meta/bht.md) | draft | Ticket ID scheme, slug convention, and CLI cheatsheet. | [Edit](editmd:///C:/_local/source/Backhaul/backhaul/wiki/meta/bht.md) |

@@ -1,8 +1,9 @@
 """Top-level `backhaul` CLI: cross-service commands that span BHT + BHW.
 
 Per-service commands stay on their own CLIs — `bht` for tickets, `bhw` for wiki. This one is
-for things that don't belong to either alone: currently just `dashboard` (rebuild BACKHAUL.md)
-and `projects` (list what's registered in config/projects.json).
+for things that don't belong to either alone: `dashboard` (rebuild BACKHAUL.md), `refresh`,
+`lint`, `hooks` (the compaction reminder in the project's Claude Code settings) and `projects`
+(list what's registered in config/projects.json).
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from pathlib import Path
 from backhaul.foundation import build_info as _build_info
 from backhaul.foundation import clients as _clients
 from backhaul.foundation import config as _config
+from backhaul.foundation import hooks as _hooks
 from backhaul.foundation import lint as _lint
 from backhaul.foundation import projects as _projects
 from backhaul.modules.roadmap import graph as _roadmap_graph
@@ -196,7 +198,36 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
         clients=clients,
         keep_text=_config.get_home_page(cfg) is not None,
     )
+    if roles_root is not None:
+        _note_missing_reminder(roles_root.parent.parent)
     print(f"OK: refreshed board, wiki index, roadmap/roles (if enabled), lint, and dashboard at {output_path}")
+    return 0
+
+
+def _note_missing_reminder(project_root: Path) -> None:
+    """Say when a project with roles has no compaction reminder. Never writes it."""
+    try:
+        if not _hooks.has_compact_reminder(project_root):
+            print(f"note: {project_root} has no compaction reminder; `backhaul hooks` adds it")
+    except _hooks.HookError as e:
+        print(f"warning: {e}", file=sys.stderr)
+
+
+def _cmd_hooks(args: argparse.Namespace) -> int:
+    cfg = _config.load_config(_resolve_config_path(args))
+    content_roots = cfg["content_roots"]
+    # The same folder a role's Launch link starts its session in.
+    root_of = "roles" if "roles" in content_roots else "tickets"
+    project_root = Path(content_roots[root_of]).parent.parent
+    try:
+        added = _hooks.add_compact_reminder(project_root)
+    except _hooks.HookError as e:
+        print(f"FAIL: {e}", file=sys.stderr)
+        return 1
+    if added:
+        print(f"OK: added the compaction reminder to {project_root / _hooks.SETTINGS}")
+    else:
+        print(f"OK: {project_root} already has the compaction reminder, nothing changed")
     return 0
 
 
@@ -260,6 +291,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_lint.add_argument("--format", default="text", choices=["text", "json"], help="Output format.")
     p_lint.set_defaults(func=_cmd_lint)
+
+    p_hooks = sub.add_parser(
+        "hooks",
+        help="Add the compaction reminder to the project's .claude/settings.json, if it isn't there.",
+    )
+    p_hooks.set_defaults(func=_cmd_hooks)
 
     p_proj = sub.add_parser("projects", help="List registered projects (config/projects.json).")
     p_proj.set_defaults(func=_cmd_projects)

@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo Compaction just happened. Re-read every file on your role sheet required-reading list now, before anything else, and say that you did."
+          }
+        ]
+      }
+    ]
+  }
+}

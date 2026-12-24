@@ -199,6 +199,18 @@ The dashboard shows a `Team` line with the count of `active` roles once both the
 and the module are configured. See the `bhrole` meta wiki page (below) for the full convention
 writeup.
 
+## Compaction reminder
+
+A Claude Code session that compacts can lose what its role told it to read. `backhaul hooks`
+adds a `SessionStart` hook to the project's `.claude/settings.json` that tells the session to
+re-read its required-reading list after every compaction. It keeps whatever the file already
+holds, does nothing if the project has the reminder, and leaves a file that isn't valid JSON
+alone. `backhaul refresh` says when a project with roles is missing it, and never writes it.
+
+Claude Code reads that file from the folder a session starts in, so start an agent in its own
+project folder, as a role's Launch link does. A session started in another folder, or in a
+subfolder, doesn't get this project's reminder.
+
 ## Concurrent sessions
 
 Aggregate-file rebuilds (`BOARD.md`, `WIKI_INDEX.md`, `ROLES_INDEX.md`) are safe from corruption,

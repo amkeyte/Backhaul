@@ -3,8 +3,8 @@ id: meta/backhaul
 category: meta
 slug: backhaul
 title: Backhaul — Cross-Service Command Conventions
-summary: 'The top-level backhaul CLI: dashboard, lint, projects — commands that span
-  every service instead of belonging to one.'
+summary: 'The top-level backhaul CLI: dashboard, lint, hooks, projects — commands that
+  span every service instead of belonging to one.'
 keywords: null
 status: draft
 updated: '2026-12-19'
@@ -16,7 +16,7 @@ updated: '2026-12-19'
 
 # Backhaul — Cross-Service Command Conventions
 
-The top-level backhaul CLI: dashboard, lint, projects — commands that span every service instead of belonging to one.
+The top-level backhaul CLI: dashboard, lint, hooks, projects — commands that span every service instead of belonging to one.
 
 `backhaul` (as opposed to `bht`/`bhw`/`bhrm`/`bhrole`) is where a command lives when it doesn't
 belong to one service — `dashboard` rebuilds `BACKHAUL.md` from every service's own generated
@@ -106,6 +106,18 @@ yourself, set `home_page` in `config.local.json`, a path relative to the project
 headers link to it, so after setting or moving it run `backhaul dashboard`, then each service's
 `refresh`. The old page is left where it was.
 
+## hooks
+
+A Claude Code session that compacts can lose what its role told it to read. `backhaul hooks`
+adds a `SessionStart` hook to the project's `.claude/settings.json` that tells the session to
+re-read its required-reading list after every compaction. It keeps whatever the file already
+holds, does nothing if the project has the reminder, and leaves a file that isn't valid JSON
+alone. `backhaul refresh` says when a project with roles is missing it, and never writes it.
+
+Claude Code reads that file from the folder a session starts in, so start an agent in its own
+project folder, as a role's Launch link does. A session started in another folder, or in a
+subfolder, doesn't get this project's reminder.
+
 ## lint
 
 `backhaul lint [--check orphaned,links,anchors] [--format text|json]` audits content for three generic
@@ -165,6 +177,7 @@ Exit codes: `0` clean, `1` findings (informational, not a hard failure on its ow
 backhaul dashboard [--output PATH]
 backhaul refresh
 backhaul lint [--check orphaned,links,anchors] [--format text|json]
+backhaul hooks
 backhaul projects
 ```
 
