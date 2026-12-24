@@ -64,18 +64,33 @@ trails back through that client's dashboard instead (see [backhaul.md](backhaul.
 
 ## Splitting a big page
 
-`bhw split` moves sections of a page into a new page and fixes every link to them:
+`bhw split` moves sections of a page into new pages and fixes every link to them:
 
 ```
-bhw split design/boss --title "Boss abilities" --slug abilities --section "Abilities" --section "Spawn" --dry-run
+bhw split design/boss --title "Boss abilities" --section "Abilities" --title "Boss lifecycle" --section "Spawn" --section "How a boss ends" --dry-run
 ```
 
-A section is named by its heading or its `#anchor`, and takes its sub-sections with it. The new
-page goes in the folder named after the source (`design/boss/abilities.md`), and `design/boss.md`
-stays put as that folder's front page, so links to the page as a whole don't change. Each moved
-heading stays behind with a pointer. Links in every content root are rewritten, including the
-`#section` part. `--dry-run` says what would change and writes nothing. A real run first copies
-every file it will change to `backhaul/split-backup/`.
+Each `--title` starts a new page, and the `--slug`, `--summary` and `--section` after it belong to
+that page. Plan the whole division in one run: `--dry-run` then previews exactly what will happen,
+and writes nothing.
+
+- A section is named by its heading or its `#anchor`, and takes its sub-sections with it. Name a
+  sub-section under another `--title` to send it somewhere else.
+- The new pages go in the folder named after the source (`design/boss/abilities.md`), and
+  `design/boss.md` stays put as that folder's front page, so links to the page as a whole don't
+  change.
+- Each section you name stays behind as its heading and a "See ..." line. A later split that
+  moves the section around one of these leaves it where it is. Sub-headings that moved along
+  inside a named section leave nothing, so a link to one from outside the content (a code
+  comment, a bookmark) lands at the top of the front page.
+- Links in every content root are rewritten, including the `#section` part.
+- The run lists lines that say "above", "below" or "this page", in moved and remaining text, for
+  you to check. It changes no wording.
+- It warns about a new page with no `--summary`, since the folder index shows that column.
+
+A real run first copies every file it will change to `backhaul/split-backup/`. To undo: copy that
+run's folder back over `backhaul/`, delete the new pages, run `bhw index`, and remove the new
+folder if it is left empty. Undo several runs newest first.
 
 ## Cross-references: use real relative links, not double brackets
 
@@ -109,7 +124,7 @@ broken link.
 ```
 bhw new --category <cat> --title "..." [--slug code] [--summary "..."] [--status draft]
 bhw index [--output PATH] [--category <prefix>] [--title "..."]   # --category or --output writes one flat list instead
-bhw split <page> --title "..." --section "..." [--slug code] [--summary "..."] [--dry-run]
+bhw split <page> (--title "..." [--slug code] [--summary "..."] --section "..." ...)... [--dry-run]
 bhw refresh                 # recompute breadcrumbs + rebuild the indexes
 bhw seed-meta [--category meta]   # install this project's canonical module-usage pages into another project
 bhw projects

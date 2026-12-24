@@ -113,7 +113,7 @@ mcRepos/
 `bhw` writes the wiki as a tree: `WIKI_INDEX.md` lists the top-level folders, every folder gets
 its own `_index.md` holding its subfolders and only its own pages, and `WIKI_ALL.md` keeps every
 page in one list for searching. A page named after its folder is shown as the folder's landing
-page. `bhw split` moves sections of a big page into pages of their own and
+page. `bhw split` divides a big page into several pages in one run and
 rewrites every link to them, and `backhaul lint` reports `#section` links that lead nowhere.
 
 ## Filter pages

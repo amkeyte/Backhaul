@@ -192,42 +192,88 @@ def _cmd_projects(args: argparse.Namespace) -> int:
     return 0
 
 
+class _PageOption(argparse.Action):
+    """Keeps split's page options in the order given, since each --title starts a new page."""
+
+    def __call__(self, parser, namespace, value, option_string=None):
+        namespace.page_options = [*(namespace.page_options or []), (self.dest, value)]
+
+
+def _new_pages(options: list[tuple[str, str]]) -> list[_split.NewPage]:
+    """Group the ordered options into pages. Options before the first --title belong to it."""
+    pages: list[dict] = []
+    current: dict = {"sections": []}
+    for key, value in options:
+        if key == "title" and "title" in current:
+            pages.append(current)
+            current = {"sections": []}
+        if key == "section":
+            current["sections"].append(value)
+        elif key in current:
+            raise _split.SplitError(
+                f"two --{key} for one page. Each --title starts a new page; put its options after it."
+            )
+        else:
+            current[key] = value
+    return [_split.NewPage(**page) for page in [*pages, current]]
+
+
+def _say(line: str, *, file=None) -> None:
+    """print() that survives a console which can't show a character quoted from a page."""
+    file = file or sys.stdout
+    encoding = getattr(file, "encoding", None) or "utf-8"
+    print(line.encode(encoding, "replace").decode(encoding), file=file)
+
+
 def _cmd_split(args: argparse.Namespace) -> int:
     cfg = _config.load_config(_resolve_config_path(args))
     wiki_root = _wiki_root(cfg)
     try:
         result = _split.split_page(
-            wiki_root=wiki_root, page=args.page, title=args.title, sections=args.section,
-            roots=_lint.content_roots(cfg), slug=args.slug, summary=args.summary,
-            dry_run=args.dry_run,
+            wiki_root=wiki_root, page=args.page, pages=_new_pages(args.page_options),
+            roots=_lint.content_roots(cfg), dry_run=args.dry_run,
         )
     except _split.SplitError as e:
-        print(f"FAIL: {e}", file=sys.stderr)
+        _say(f"FAIL: {e}", file=sys.stderr)
         return 1
 
+    def name(path: Path) -> str:
+        return path.relative_to(wiki_root.resolve()).as_posix()
+
     would = "would " if args.dry_run else ""
-    new_page = result.new_page.relative_to(wiki_root.resolve()).as_posix()
-    print(f"{would}move {len(result.sections)} section(s) into {new_page}:")
-    for name, count in result.sections:
-        print(f"  {name} ({count} lines)")
-    print(f"{would}rewrite {sum(result.links.values())} link(s) in {len(result.links)} file(s)")
+    for page in result.pages:
+        _say(f"{would}move {len(page.sections)} section(s) into {name(page.path)}:")
+        for section, count in page.sections:
+            _say(f"  {section} ({count} lines)")
+    _say(f"{would}rewrite {sum(result.links.values())} link(s) in {len(result.links)} file(s)")
+    if result.positional:
+        _say(f"check {len(result.positional)} line(s) that point by position (above, below, this page):")
+        for path, section, snippet in result.positional:
+            _say(f'  {name(path)}, "{section}": {snippet}')
+    for page in result.pages:
+        if not page.has_summary:
+            _say(
+                f"warning: {name(page.path)} has no --summary, so its line in the folder index will be empty",
+                file=sys.stderr,
+            )
     if args.dry_run:
-        print("OK: dry run, nothing written")
+        _say("OK: dry run, nothing written")
         return 0
 
     index_path = _index_path(wiki_root)
     dashboard_path = _dashboard_path(cfg, wiki_root)
     project_name = _config.get_project_name(cfg)
     clients = _clients.get_clients(cfg)
-    _index.refresh_header(
-        result.new_page, index_path,
-        dashboard_path=dashboard_path, project_name=project_name, clients=clients,
-    )
+    for page in result.pages:
+        _index.refresh_header(
+            page.path, index_path,
+            dashboard_path=dashboard_path, project_name=project_name, clients=clients,
+        )
     _index.build_tree(
         wiki_root, index_path,
         dashboard_path=dashboard_path, project_name=project_name, clients=clients,
     )
-    print(f"OK: split; the files as they were are in {result.backup}")
+    _say(f"OK: split; the files as they were are in {result.backup}")
     return 0
 
 
@@ -263,12 +309,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_refresh.set_defaults(func=_cmd_refresh)
 
-    p_split = sub.add_parser("split", help="Move sections of a page into a new page and fix every link to them.")
+    p_split = sub.add_parser(
+        "split",
+        help="Move sections of a page into new pages and fix every link to them.",
+        description="Each --title starts a new page; the --slug, --summary and --section after it "
+        "belong to that page. Repeat the group to divide a page several ways in one run.",
+    )
     p_split.add_argument("page", help='The page to split, by id, e.g. "frontiermode/architecture/boss".')
-    p_split.add_argument("--section", action="append", default=[], help="A section's heading or anchor. Repeat for more.")
-    p_split.add_argument("--title", required=True, help="Title of the new page.")
-    p_split.add_argument("--slug", default=None, help="Defaults to a slugified --title.")
-    p_split.add_argument("--summary", default=None)
+    p_split.add_argument("--title", action=_PageOption, required=True, help="Title of a new page.")
+    p_split.add_argument("--slug", action=_PageOption, help="Defaults to a slugified --title.")
+    p_split.add_argument("--summary", action=_PageOption, help="The page's line in the folder index.")
+    p_split.add_argument("--section", action=_PageOption, help="A section's heading or anchor. Repeat for more.")
+    p_split.set_defaults(page_options=None)
     p_split.add_argument("--dry-run", action="store_true", help="Say what would move and how many links would change, and write nothing.")
     p_split.set_defaults(func=_cmd_split)
 
