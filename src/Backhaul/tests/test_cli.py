@@ -298,3 +298,16 @@ def test_open_no_warning_for_normal_length_fields(tmp_path: Path, capsys: pytest
     cfg_path = _write_config(tmp_path)
     assert main(["--config", str(cfg_path), "open", "--client", "Arryn", "--title", "Clean the car"]) == 0
     assert capsys.readouterr().err == ""
+
+
+def test_new_ticket_has_its_header_at_the_top(tmp_path: Path):
+    cfg_path = _write_config(tmp_path)
+    main(["--config", str(cfg_path), "open", "--client", "Arryn", "--title", "Clean the car"])
+    main(["--config", str(cfg_path), "log", "ARR_001", "--entry", "Bought a sponge."])
+
+    body = frontmatter.parse(tmp_path / "Fronthaul" / "tickets" / "ARR_001_clean-the-car.md").body
+
+    assert body.lstrip().startswith("<!-- bh-header:start -->")
+    assert body.count("<!-- bh-header:start -->") == 1
+    assert body.index("[Dashboard]") < body.index("## Summary")
+    assert body.rstrip().endswith("Ticket opened.")
